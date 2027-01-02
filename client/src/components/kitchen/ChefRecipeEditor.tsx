@@ -1,4 +1,8 @@
-import type { ChefRecipeDraft } from "@shared/chefAuthoredRecipe";
+import {
+  type ChefRecipeDraft,
+  readChefCatalogText,
+  CHEF_CATALOG_TEXT_LIMIT,
+} from "@shared/chefAuthoredRecipe";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -18,12 +22,20 @@ const field = "bg-black/60 border-white/20 text-white placeholder:text-gray-400"
 /** Saves the chef's recipe as written. It never calls a recipe generator. */
 export function ChefRecipeEditor({
   open, onOpenChange, onOpenFavorites, initialDraft, onAnother,
+  onCatalogSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onOpenFavorites: () => void;
+  onOpenFavorites?: () => void;
   initialDraft: ChefRecipeDraft;
-  onAnother: () => void;
+  onAnother?: () => void;
+  onCatalogSaved?: (entry: {
+    id: string;
+    title: string;
+    description: string | null;
+    isPublished: boolean;
+    createdAt: string;
+  }) => void;
 }) {
   const { t } = useTranslation();
   const [title, setTitle] = useState(initialDraft.title);
@@ -36,6 +48,9 @@ export function ChefRecipeEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<Saved | null>(null);
+  const [catalogSaved, setCatalogSaved] = useState(false);
+  const catalogOnly = Boolean(onCatalogSaved);
+  const [recipeText, setRecipeText] = useState("");
 
   const setRow = (index: number, key: keyof Row, value: string) =>
     setRows(all => all.map((row, i) => i === index ? { ...row, [key]: value } : row));
@@ -44,10 +59,39 @@ export function ChefRecipeEditor({
     setTitle(""); setServings(""); setSteps(""); setError(""); setSaved(null);
     setRows([emptyRow(), emptyRow(), emptyRow()]);
     setEquipmentText("");
+    setCatalogSaved(false);
+    setRecipeText("");
   }
 
   async function save() {
     if (busy) return;
+
+    if (onCatalogSaved) {
+      const recipe = readChefCatalogText(recipeText);
+
+      if (!recipe) {
+        setError(t("chefDirectRecipe.textIncomplete"));
+        return;
+      }
+
+      setBusy(true);
+      setError("");
+
+      try {
+        const entry = await post<
+          Parameters<NonNullable<typeof onCatalogSaved>>[0]
+        >("/api/creator/catalog/add-recipe", recipe);
+
+        onCatalogSaved(entry);
+        setCatalogSaved(true);
+      } catch {
+        setError(t("chefRecipeEditor.failed"));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     const ingredients = rows
       .filter(row => Object.values(row).some(value => value.trim()))
       .map(({ notes, ...row }) => notes.trim() ? { ...row, notes } : row);
@@ -64,10 +108,12 @@ export function ChefRecipeEditor({
     setBusy(true);
     setError("");
     try {
-      setSaved(await post<Saved>("/api/creator/recipes", {
+      const recipe = {
         title, servings: count, ingredients, instructions,
         ...(equipment.length ? { equipment } : {}),
-      }));
+      };
+
+      setSaved(await post<Saved>("/api/creator/recipes", recipe));
     } catch {
       setError(t("chefRecipeEditor.failed"));
     } finally {
@@ -78,13 +124,32 @@ export function ChefRecipeEditor({
   return (
     <Dialog open={open} onOpenChange={value => {
       // A saved recipe is cleared on close; unsaved typing is kept.
-      if (!value && saved) startNew();
+      if (catalogOnly && busy) return;
+      if (!value && (saved || catalogSaved)) startNew();
       onOpenChange(value);
     }}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto bg-black text-white border-white/20">
-        <DialogTitle>{t("chefRecipeEditor.title")}</DialogTitle>
+        <DialogTitle>
+          {t(catalogOnly ? "chefDirectRecipe.title" : "chefRecipeEditor.title")}
+        </DialogTitle>
 
-        {saved ? (
+        {catalogSaved ? (
+          <div className="space-y-4">
+            <p role="status" className="font-semibold text-emerald-300">
+              {t("chefDirectRecipe.saved")}
+            </p>
+
+            <button type="button" onClick={startNew}
+              className="w-full rounded-lg bg-orange-600 px-3 py-3 text-sm font-semibold">
+              {t("chefDirectRecipe.another")}
+            </button>
+
+            <button type="button" onClick={() => onOpenChange(false)}
+              className="w-full rounded-lg bg-white/10 px-3 py-3 text-sm font-semibold">
+              {t("chefDirectRecipe.done")}
+            </button>
+          </div>
+        ) : saved ? (
           <div className="space-y-4">
             <p role="status" className="font-semibold text-emerald-300">{t("chefRecipeEditor.saved")}</p>
             {saved.perServing ? (
@@ -111,9 +176,48 @@ export function ChefRecipeEditor({
               {t("chefRecipeEditor.another")}
             </button>
           </div>
+        ) : catalogOnly ? (
+          <div className="space-y-4">
+
+            <p className="text-sm text-white">
+              {t("chefDirectRecipe.textInstructions")}
+            </p>
+
+            <Textarea
+              className={`${field} min-h-[320px] text-base`}
+              aria-label={t("chefDirectRecipe.textLabel")}
+              placeholder={t("chefDirectRecipe.textPlaceholder")}
+              maxLength={CHEF_CATALOG_TEXT_LIMIT}
+              value={recipeText}
+              onChange={e => setRecipeText(e.target.value)}
+            />
+
+            {error && (
+              <p role="alert" className="text-sm text-red-300">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={save}
+              className="w-full rounded-xl bg-teal-700 p-3 font-semibold text-white disabled:opacity-50"
+              style={{
+                backgroundImage:
+                  "radial-gradient(ellipse at center, rgba(255,255,255,0.20), transparent 70%), linear-gradient(100deg, #064e3b, #0f766e, #064e3b)"
+              }}
+            >
+              {t(busy
+                ? "chefRecipeEditor.saving"
+                : "chefDirectRecipe.save")}
+            </button>
+          </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-sm text-gray-200">{t("chefRecipeEditor.reviewExtracted")}</p>
+            <p className="text-sm text-gray-200">{t(catalogOnly
+              ? "chefDirectRecipe.instructions"
+              : "chefRecipeEditor.reviewExtracted")}</p>
 
             <label className="block space-y-1 text-sm font-semibold">
               <span>{t("chefRecipeEditor.name")}</span>
@@ -168,7 +272,11 @@ export function ChefRecipeEditor({
             {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
             <button type="button" disabled={busy} onClick={save}
               className="w-full rounded-lg bg-orange-600 px-3 py-3 text-sm font-semibold disabled:opacity-50">
-              {t(busy ? "chefRecipeEditor.saving" : "chefRecipeEditor.save")}
+              {t(busy
+                ? "chefRecipeEditor.saving"
+                : catalogOnly
+                  ? "chefDirectRecipe.save"
+                  : "chefRecipeEditor.save")}
             </button>
           </div>
         )}

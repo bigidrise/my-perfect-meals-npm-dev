@@ -1,7 +1,8 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { ArrowLeft, ChevronDown, ChevronUp, Lightbulb, BookOpen, Bot, Library, Wrench, ChevronRight } from "lucide-react";
+import { ArrowLeft, Lightbulb, BookOpen, Bot, Library, Wrench, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 
@@ -244,8 +245,8 @@ function TipCard({ title, content }: { title: string; content: string }) {
       >
         <span className="text-sm font-semibold text-white leading-snug">{title}</span>
         {open
-          ? <ChevronUp className="h-4 w-4 text-orange-400 flex-shrink-0" />
-          : <ChevronDown className="h-4 w-4 text-white/30 flex-shrink-0" />}
+          ? <DisclosureChevron expanded />
+          : <DisclosureChevron />}
       </button>
       <AnimatePresence>
         {open && (

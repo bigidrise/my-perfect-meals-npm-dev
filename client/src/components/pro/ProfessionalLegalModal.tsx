@@ -1,7 +1,8 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, Stethoscope, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
+import { ShieldCheck, Stethoscope, Loader2 } from "lucide-react";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { LEGAL_DOCUMENTS } from "../../../../shared/legalDocuments";
@@ -119,9 +120,9 @@ function ProfessionalLegalForm({ onAccepted, flow, userId }: {
                   <span className="text-sm font-semibold text-white">{doc.title}</span>
                   <span className="ml-auto mr-3 text-xs text-white/50">v{doc.version}</span>
                   {expanded[doc.type] ? (
-                    <ChevronUp className="w-4 h-4 text-white/40" />
+                    <DisclosureChevron expanded />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-white/40" />
+                    <DisclosureChevron />
                   )}
                 </button>
 

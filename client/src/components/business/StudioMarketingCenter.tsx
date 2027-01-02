@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import MonthlyMarketing from "@/components/partner-center/MonthlyMarketing";
 import { Megaphone, ExternalLink } from "lucide-react";
 
 function getMarketingPartnerUrl(): string | null {
@@ -46,9 +47,7 @@ export default function StudioMarketingCenter() {
         <p className="text-sm text-white">
           {t("studioMarketing.monthlyDescription")}
         </p>
-        <p className="text-sm text-orange-300">
-          {t("studioMarketing.awaitingMaterials")}
-        </p>
+        <MonthlyMarketing scope="chef" />
       </div>
 
       <div className="rounded-xl border border-orange-500/25 bg-white/5 p-4 space-y-3">

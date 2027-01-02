@@ -1,8 +1,9 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState, useEffect } from "react";
 import { getTodayShoppingScans, deleteProductScan, type SavedProductScan } from "@/lib/shoppingScanStorage";
 import { useAuth } from "@/contexts/AuthContext";
 import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
-import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 
 const GRADE_COLORS: Record<string, string> = {
@@ -120,9 +121,9 @@ export default function RecentScans({ refreshKey, onReopen }: Props) {
         <div className="flex items-center gap-2">
           <span className="text-[10px] text-white/25">Clears tonight</span>
           {open ? (
-            <ChevronUp className="w-4 h-4 text-white/40" />
+            <DisclosureChevron expanded />
           ) : (
-            <ChevronDown className="w-4 h-4 text-white/40" />
+            <DisclosureChevron />
           )}
         </div>
       </button>

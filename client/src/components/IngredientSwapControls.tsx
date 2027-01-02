@@ -1,8 +1,9 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { SWAP_OPTIONS, ARCHETYPE_EXCLUDES, MEDICAL_BLOCKERS, type Slot } from "@/data/swap.rules";
 import { recalculateNutritionWithSwaps } from "@/utils/macros";
 import type { MealTemplateBase } from "@/data/models";
@@ -138,7 +139,7 @@ export default function IngredientSwapControls({
           disabled={disabled}
           className="bg-white/10 border-white/20 text-white hover:bg-white/20 text-xs"
         >
-          {isExpanded ? <ChevronUp className="h-3 w-3 mr-1" /> : <ChevronDown className="h-3 w-3 mr-1" />}
+          {isExpanded ? <DisclosureChevron expanded className="mr-1" /> : <DisclosureChevron className="mr-1" />}
           Customize Ingredients
         </Button>
         

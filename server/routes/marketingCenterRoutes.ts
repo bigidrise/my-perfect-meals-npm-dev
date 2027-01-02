@@ -1,6 +1,7 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
+import { creators } from "@shared/schema";
 import { db } from "../db";
-import { eq, and, desc, isNull } from "drizzle-orm";
+import { eq, and, desc, isNull, or } from "drizzle-orm";
 import { resolveAffiliateContext, createScopeError } from "../services/affiliateScopeResolver";
 import { authorizeAffiliateCommercialAction } from "../services/affiliateAccessAuthorization";
 import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
@@ -188,32 +189,73 @@ router.get("/qr", requireAuth, async (req, res) => {
   }
 });
 
+// Marketing materials only. This does not authorize
+// referral credentials, commissions, or financial operations.
+async function resolveCampaignAudience(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<string | null> {
+  if (req.query.scope === "chef") {
+    const [creator] = await db.select({ id: creators.id })
+      .from(creators)
+      .where(and(
+        eq(creators.userId, req.authUser.id),
+        eq(creators.isActive, true),
+        or(
+          eq(creators.creatorCategory, "chef_kitchen"),
+          eq(creators.type, "chef"),
+          eq(creators.type, "baker")
+        )
+      ))
+      .limit(1);
+
+    if (!creator) {
+      res.status(403).json({
+        code: "ACTIVE_CHEF_REQUIRED",
+        error: "Active Chef Studio required",
+      });
+      return null;
+    }
+
+    return "chef";
+  }
+
+  const ctx = await resolveMarketingPartner(req);
+
+  if (ctx.authorization.authorized === false) {
+    res.status(ctx.authorization.status).json({
+      error: ctx.authorization.reason,
+      code: ctx.authorization.code,
+    });
+    return null;
+  }
+
+  const brandingMode = ctx.commercialAuthorized
+    ? ctx.partner?.brandingMode ??
+      (ctx.scope === "personal" ? "standard" : null)
+    : null;
+
+  if (!brandingMode) {
+    res.status(409).json({
+      error: "Partner marketing access requires verification.",
+      code: "ACTIVATION_RECONCILIATION_REQUIRED",
+    });
+    return null;
+  }
+
+  return brandingMode;
+}
+
 // ─── Partner: GET /campaigns ──────────────────────────────────────────────────
 // Returns only published campaigns where the partner's branding_mode is
 // included in audienceModes — enforced server-side, never trusted from client.
 router.get("/campaigns", requireAuth, async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   try {
-    const ctx = await resolveMarketingPartner(req as AuthenticatedRequest);
-
-    if (ctx.authorization.authorized === false) {
-      return res.status(ctx.authorization.status).json({
-        error: ctx.authorization.reason,
-        code: ctx.authorization.code,
-      });
-    }
-
-    const brandingMode = ctx.commercialAuthorized
-      ? ctx.partner?.brandingMode ??
-        (ctx.scope === "personal" ? "standard" : null)
-      : null;
-
-    if (!brandingMode) {
-      return res.status(409).json({
-        error: "Partner marketing access requires verification.",
-        code: "ACTIVATION_RECONCILIATION_REQUIRED",
-      });
-    }
+    const brandingMode = await resolveCampaignAudience(
+      req as AuthenticatedRequest, res
+    );
+    if (!brandingMode) return;
 
     const allPublished = await db
       .select()
@@ -264,26 +306,10 @@ router.get("/campaigns/:campaignId/assets/:assetId/download", requireAuth, async
   try {
     const { campaignId, assetId } = req.params;
 
-    const ctx = await resolveMarketingPartner(req as AuthenticatedRequest);
-
-    if (ctx.authorization.authorized === false) {
-      return res.status(ctx.authorization.status).json({
-        error: ctx.authorization.reason,
-        code: ctx.authorization.code,
-      });
-    }
-
-    const brandingMode = ctx.commercialAuthorized
-      ? ctx.partner?.brandingMode ??
-        (ctx.scope === "personal" ? "standard" : null)
-      : null;
-
-    if (!brandingMode) {
-      return res.status(409).json({
-        error: "Partner marketing access requires verification.",
-        code: "ACTIVATION_RECONCILIATION_REQUIRED",
-      });
-    }
+    const brandingMode = await resolveCampaignAudience(
+      req as AuthenticatedRequest, res
+    );
+    if (!brandingMode) return;
 
     // Verify the campaign is published and this partner can see it
     const [campaign] = await db

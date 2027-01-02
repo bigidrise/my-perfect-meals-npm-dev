@@ -517,6 +517,7 @@
     "footerNote": "Parte de la navegación y del contenido de las funciones puede seguir apareciendo en inglés mientras se verifica la cobertura en español."
   },
   "routeTitles": {
+    "campaignManager": "Gestor de campañas",
     "foundingBusinessProgram": "Programa de socios empresariales fundadores",
     "organizationSetup": "Configuración de la organización",
     "dashboard": "Inicio",
@@ -8232,6 +8233,48 @@
     "membership": "Ver membresía Clinical",
     "trainingOptional": "La formación del estudio de chef es opcional. No se requiere certificación de la Academia."
   },
+  "marketingLibrary": {
+    "done": "Listo",
+    "manageAssets": "Gestionar materiales",
+    "removeAsset": "Eliminar",
+    "confirmRemove": "¿Eliminar permanentemente este material de la campaña?",
+    "viewText": "Ver texto",
+    "newCampaign": "Nueva campaña",
+    "noCampaigns": "Todavía no hay campañas.",
+    "adminTitle": "Administrador de campañas",
+    "adminDescription": "Gestiona los materiales de marketing de toda la plataforma.",
+    "copy": "Copiar",
+    "copied": "¡Copiado!",
+    "download": "Descargar",
+    "downloadFailed": "No se pudo descargar. Inténtalo de nuevo.",
+    "items_one": "{{count}} material",
+    "items_other": "{{count}} materiales",
+    "noAssets": "Todavía no hay materiales publicados.",
+    "loadFailed": "No se pudieron cargar los materiales de marketing.",
+    "description": "Descarga y utiliza tus materiales de marketing aprobados.",
+    "empty": "Todavía no hay campañas disponibles.",
+    "current": "Actuales",
+    "previous": "Campañas anteriores",
+    "types": {
+      "instagram_post": "Publicación de Instagram",
+      "instagram_story": "Historia de Instagram",
+      "facebook": "Facebook",
+      "linkedin": "LinkedIn",
+      "youtube": "YouTube",
+      "podcast": "Pódcast",
+      "flyer": "Folleto",
+      "poster": "Cartel",
+      "email": "Correo electrónico",
+      "sms": "SMS / Texto",
+      "blog": "Blog",
+      "video": "Video",
+      "presentation": "Presentación",
+      "press_kit": "Kit de prensa",
+      "caption": "Texto para publicación",
+      "script": "Guion",
+      "other": "Otros"
+    }
+  },
   "studioMarketing": {
     "heading": "Centro de marketing",
     "monthly": "Materiales de marketing mensuales",
@@ -8336,5 +8379,17 @@
     "preview": "Vista previa de administrador: esta cocina aún no está disponible.",
     "returnTitle": "¿Volver a la cocina de autor?",
     "returnButton": "Volver a la cocina de autor"
+  },
+  "chefDirectRecipe": {
+    "textInstructions": "Pega o escribe tu receta completa. Escribe el nombre en la primera línea y Porciones: seguido del número en la segunda. Incluye los ingredientes, cantidades, utensilios e instrucciones.",
+    "textLabel": "Receta completa",
+    "textPlaceholder": "Nombre de la receta\nPorciones: 2\n\nIngredientes:\n\nUtensilios:\n\nInstrucciones:",
+    "textIncomplete": "Escribe el nombre de la receta en la primera línea, Porciones: seguido de un número del 1 al 100 en la segunda y la receta completa debajo.",
+    "title": "Añadir receta al catálogo",
+    "instructions": "Introduce tu receta original para la colección de tu cocina.",
+    "save": "Guardar en Mi Cocina",
+    "saved": "Receta añadida a Mi Cocina. Lista para revisar y publicar.",
+    "another": "Añadir otra receta",
+    "done": "Listo"
   }
 }

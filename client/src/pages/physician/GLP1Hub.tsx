@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,8 +16,6 @@ import {
 } from "@/components/ui/select";
 import {
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   ChevronRight,
   Activity,
   Pill,
@@ -292,9 +291,9 @@ export default function GLP1Hub() {
               </span>
             </span>
             {noteOpen ? (
-              <ChevronUp className="h-5 w-5" />
+              <DisclosureChevron expanded />
             ) : (
-              <ChevronDown className="h-5 w-5" />
+              <DisclosureChevron />
             )}
           </button>
           {noteOpen && (
@@ -318,8 +317,8 @@ export default function GLP1Hub() {
                 data-testid="button-toggle-shot-tracker"
               >
                 {shotTrackerOpen
-                  ? <ChevronUp className="w-3 h-3" />
-                  : <ChevronDown className="w-3 h-3" />}
+                  ? <DisclosureChevron expanded />
+                  : <DisclosureChevron />}
               </PillButton>
               <span className="text-[11px] text-white font-medium">
                 {shotTrackerOpen ? t("glp1Hub.closeTracker") : t("glp1Hub.openTracker")}

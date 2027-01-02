@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ChefHat, ChevronRight } from "lucide-react";
+import { ChefHat } from "lucide-react";
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useAuth } from "@/contexts/AuthContext";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
@@ -94,11 +95,7 @@ export default function ChefStudioEntry() {
           )}
         </div>
 
-        <ChevronRight
-          className={`h-5 w-5 shrink-0 transition-transform ${
-            open && enabled ? "rotate-90" : ""
-          }`}
-        />
+        <DisclosureChevron expanded={open && enabled} />
       </button>
 
       {open && enabled && (
@@ -107,7 +104,8 @@ export default function ChefStudioEntry() {
             <button
               type="button"
               onClick={() => setLocation("/creator/studio")}
-              className="w-full rounded-lg bg-orange-600 p-3 text-left text-white"
+              className="w-full rounded-lg p-3 text-left text-white border border-teal-300/50 transition-all hover:brightness-110"
+              style={{ backgroundImage: "radial-gradient(ellipse at center, rgba(255,255,255,0.20), transparent 70%), linear-gradient(100deg, #064e3b, #0f766e, #064e3b)", boxShadow: "0 0 16px rgba(45,212,191,0.25)" }}
             >
               <span className="block font-semibold">
                 {t("chefStudioAccess.workspace")}
@@ -122,7 +120,8 @@ export default function ChefStudioEntry() {
               onClick={() => setLocation(
                 `/kitchen/${encodeURIComponent(data.kitchen!.slug)}`
               )}
-              className="w-full rounded-lg bg-white/10 p-3 text-left text-white"
+              className="w-full rounded-lg p-3 text-left text-white border border-rose-400/50 transition-all hover:brightness-110"
+              style={{ backgroundImage: "radial-gradient(ellipse at center, rgba(255,255,255,0.20), transparent 70%), linear-gradient(100deg, #500724, #9f1239, #500724)", boxShadow: "0 0 16px rgba(244,63,94,0.25)" }}
             >
               <span className="block font-semibold">
                 {t("chefStudioAccess.kitchen")}

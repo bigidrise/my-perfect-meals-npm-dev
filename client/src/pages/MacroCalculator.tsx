@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { resolveNutritionTimezone } from "@/components/BuilderCalendarBoundary";
 import { getTodayISOSafe } from "@/utils/midnight";
@@ -79,7 +80,6 @@ import {
   Sparkles,
   ArrowLeft,
   ChevronDown,
-  ChevronUp,
   Save,
 } from "lucide-react";
 
@@ -224,7 +224,7 @@ function WaistEducationBlock({ waistCm, heightCm }: { waistCm: number; heightCm:
           <button className="w-full flex items-center justify-between text-xs text-white/40 hover:text-white/60 transition-colors py-1.5">
             <span className="flex items-center gap-1.5">
               <Info className="h-3 w-3" />{t("Why does My Perfect Meals ask for waist size?")}</span>
-            {isOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            {isOpen ? <DisclosureChevron expanded /> : <DisclosureChevron />}
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>

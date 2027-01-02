@@ -3,10 +3,14 @@ import { checkPersonalAffiliateCommercialEligibility } from "../services/persona
 import { getChefStudioCapacity } from "@shared/chefStudioCapacity";
 import { createHash as chefRecipeHash } from "node:crypto";
 import { chefSignatureItems } from "@shared/schema";
-import { buildChefRecipeSource } from "@shared/chefRecipeSource";
+import {
+  buildChefRecipeSource,
+  buildChefAuthoredRecipeSource,
+} from "@shared/chefRecipeSource";
 import {
   chefAuthoredRecipeSchema,
   chefRecipeExtractionInputSchema,
+  chefCatalogRecipeInputSchema,
 } from "@shared/chefAuthoredRecipe";
 import { extractChefRecipe } from "../services/chefRecipeExtraction";
 import OpenAI from "openai";
@@ -610,6 +614,91 @@ export function registerCreatorRoutes(app: Express) {
   });
 
 
+  // Store original recipe text directly in the chef's catalog.
+  app.post("/api/creator/catalog/add-recipe",
+    requireAuth, requireEssentialAccess, async (req: any, res) => {
+      const userId = (req as AuthenticatedRequest).authUser.id;
+      const parsed = chefCatalogRecipeInputSchema.safeParse(req.body);
+
+      if (!parsed.success) {
+        return res.status(400).json({ code: "INVALID_RECIPE" });
+      }
+
+      try {
+        const result = await db.transaction(async tx => {
+          const [creator] = await tx.select()
+            .from(creators)
+            .where(eq(creators.userId, userId))
+            .limit(1)
+            .for("update");
+
+          if (!creator?.isActive || !(
+            creator.creatorCategory === "chef_kitchen" ||
+            creator.type === "chef" ||
+            creator.type === "baker"
+          )) {
+            return null;
+          }
+
+          const mealJson = {
+            kind: "chef-authored-recipe",
+            recipe: parsed.data,
+          };
+
+          const fields = {
+            id: creatorMeals.id,
+            title: creatorMeals.title,
+            description: creatorMeals.description,
+            isPublished: creatorMeals.isPublished,
+            createdAt: creatorMeals.createdAt,
+          };
+
+          const [existing] = await tx.select(fields)
+            .from(creatorMeals)
+            .where(and(
+              eq(creatorMeals.creatorId, creator.id),
+              sql`${creatorMeals.mealJson}->>'kind' = 'chef-authored-recipe'`,
+              sql`${creatorMeals.mealJson}->'recipe' = ${JSON.stringify(parsed.data)}::jsonb`
+            ))
+            .limit(1);
+
+          if (existing) {
+            return { entry: existing, created: false };
+          }
+
+          const [entry] = await tx.insert(creatorMeals)
+            .values({
+              creatorId: creator.id,
+              creatorSystemId: creator.slug,
+              title: parsed.data.title,
+              description: null,
+              mealJson,
+              isPublished: false,
+            })
+            .returning(fields);
+
+          return { entry, created: true };
+        });
+
+        if (!result) {
+          return res.status(403).json({
+            code: "ACTIVE_CHEF_REQUIRED",
+          });
+        }
+
+        return res.status(result.created ? 201 : 200)
+          .json(result.entry);
+
+      } catch (err) {
+        console.error("[Creator] Direct recipe save failed", err);
+        return res.status(500).json({
+          code: "RECIPE_SAVE_FAILED",
+        });
+      }
+    }
+  );
+
+
   // Create a private catalog draft referencing an existing favorite.
   app.post("/api/creator/catalog/draft-from-saved", requireAuth, async (req: any, res) => {
     const userId = (req as AuthenticatedRequest).authUser.id;
@@ -805,50 +894,67 @@ export function registerCreatorRoutes(app: Express) {
             };
           }
 
-          const reference = z.object({
-            kind: z.literal("saved-meal-reference"),
-            savedMealId: z.string().uuid(),
-          }).safeParse(draft.mealJson);
-
-          if (!reference.success) {
-            return {
-              status: 422,
-              code: "RECIPE_REVIEW_REQUIRED"
-            };
-          }
-
-          const [favorite] = await tx
-            .select({
-              title: savedMeals.title,
-              mealData: savedMeals.mealData,
-            })
-            .from(savedMeals)
-            .where(and(
-              eq(savedMeals.id, reference.data.savedMealId),
-              eq(savedMeals.userId, userId)
-            ))
-            .limit(1)
-            .for("update");
-
-          if (!favorite) {
-            return {
-              status: 404,
-              code: "SOURCE_FAVORITE_NOT_FOUND"
-            };
-          }
+          const direct = z.object({
+            kind: z.literal("chef-authored-recipe"),
+            recipe: chefCatalogRecipeInputSchema,
+          }).strict().safeParse(draft.mealJson);
 
           let source;
+          let publishedReference: Record<string, unknown>;
 
-          try {
-            source = buildChefRecipeSource(
-              favorite.title,
-              favorite.mealData
+          if (direct.success) {
+            publishedReference = direct.data;
+
+            source = buildChefAuthoredRecipeSource(
+              direct.data.recipe
             );
-          } catch {
-            return {
-              status: 422,
-              code: "RECIPE_REVIEW_REQUIRED"
-            };
+          } else {
+            const reference = z.object({
+              kind: z.literal("saved-meal-reference"),
+              savedMealId: z.string().uuid(),
+            }).safeParse(draft.mealJson);
+
+            if (!reference.success) {
+              return {
+                status: 422,
+                code: "RECIPE_REVIEW_REQUIRED"
+              };
+            }
+
+            publishedReference = reference.data;
+
+            const [favorite] = await tx
+              .select({
+                title: savedMeals.title,
+                mealData: savedMeals.mealData,
+              })
+              .from(savedMeals)
+              .where(and(
+                eq(savedMeals.id, reference.data.savedMealId),
+                eq(savedMeals.userId, userId)
+              ))
+              .limit(1)
+              .for("update");
+
+            if (!favorite) {
+              return {
+                status: 404,
+                code: "SOURCE_FAVORITE_NOT_FOUND"
+              };
+            }
+
+
+            try {
+              source = buildChefRecipeSource(
+                favorite.title,
+                favorite.mealData
+              );
+            } catch {
+              return {
+                status: 422,
+                code: "RECIPE_REVIEW_REQUIRED"
+              };
+            }
           }
 
           const fingerprint = chefRecipeHash("sha256")
@@ -947,7 +1053,7 @@ export function registerCreatorRoutes(app: Express) {
             .set({
               isPublished: true,
               mealJson: {
-                ...reference.data,
+                ...publishedReference,
                 publishedItemId: published.id,
               },
             })

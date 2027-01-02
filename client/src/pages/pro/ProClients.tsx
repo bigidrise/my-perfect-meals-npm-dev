@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { lazy, Suspense, useState, useEffect, useRef, useCallback } from "react";
 import type { ReactNode } from "react";
@@ -18,8 +19,6 @@ import {
   FolderOpen,
   MessageSquare,
   Bell,
-  ChevronDown,
-  ChevronUp,
   X,
   Link2Off,
 } from "lucide-react";
@@ -582,9 +581,9 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
               <p className="text-xs text-white/50">{t("clients.tapInbox")}</p>
             </div>
             {showInbox ? (
-              <ChevronUp className="h-4 w-4 text-white/40" />
+              <DisclosureChevron expanded />
             ) : (
-              <ChevronDown className="h-4 w-4 text-white/40" />
+              <DisclosureChevron />
             )}
           </motion.div>
         )}

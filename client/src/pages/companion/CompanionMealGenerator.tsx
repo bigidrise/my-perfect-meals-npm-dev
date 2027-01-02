@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
@@ -8,7 +9,7 @@ import MealCardActions, { MealCardAction } from "@/components/MealCardActions";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChefHat, ArrowLeft, PawPrint, Sparkles, BookOpen,
-  ShoppingCart, Heart, RefreshCw, Shield, ChevronDown, ChevronUp, Layers,
+  ShoppingCart, Heart, RefreshCw, Shield, Layers,
 } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import { apiUrl } from "@/lib/resolveApiBase";
@@ -496,7 +497,7 @@ export default function CompanionMealGenerator() {
                         <Layers className="h-4 w-4 text-orange-400/70" />
                         <span className="text-white/60 text-xs font-semibold uppercase">Protocol Applied</span>
                       </div>
-                      {protocolOpen ? <ChevronUp className="h-4 w-4 text-white/30" /> : <ChevronDown className="h-4 w-4 text-white/30" />}
+                      {protocolOpen ? <DisclosureChevron expanded /> : <DisclosureChevron />}
                     </button>
                     {protocolOpen && (
                       <motion.div
@@ -529,7 +530,7 @@ export default function CompanionMealGenerator() {
                         <BookOpen className="h-4 w-4 text-white/40" />
                         <span className="text-white/40 text-xs font-semibold uppercase">Veterinary Sources</span>
                       </div>
-                      {citationsOpen ? <ChevronUp className="h-4 w-4 text-white/30" /> : <ChevronDown className="h-4 w-4 text-white/30" />}
+                      {citationsOpen ? <DisclosureChevron expanded /> : <DisclosureChevron />}
                     </button>
                     {citationsOpen && (
                       <motion.div

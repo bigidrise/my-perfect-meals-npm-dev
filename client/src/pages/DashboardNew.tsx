@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import ChefStudioEntry from "@/components/dashboard/ChefStudioEntry";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useLocation } from "wouter";
@@ -34,7 +35,6 @@ import {
   Globe,
   ChevronRight,
   ChevronDown,
-  ChevronUp,
   Trash2,
   Lock,
   Play,
@@ -1319,9 +1319,9 @@ export default function DashboardNew() {
                         <span className="text-[10px] font-bold text-white bg-orange-500 rounded-full px-2 py-0.5 uppercase tracking-wide">{t("newBadge")}</span>
                       )}
                       {providerOpen ? (
-                        <ChevronUp className="h-4 w-4 text-white/40" />
+                        <DisclosureChevron expanded />
                       ) : (
-                        <ChevronDown className="h-4 w-4 text-white/40" />
+                        <DisclosureChevron />
                       )}
                     </div>
                   </CardContent>
@@ -1354,9 +1354,9 @@ export default function DashboardNew() {
                     <span className="text-[10px] font-bold text-white bg-orange-500 rounded-full px-2 py-0.5 uppercase tracking-wide">{t("newBadge")}</span>
                   )}
                   {tabletOpen ? (
-                    <ChevronUp className="h-4 w-4 text-white/40" />
+                    <DisclosureChevron expanded />
                   ) : (
-                    <ChevronDown className="h-4 w-4 text-white/40" />
+                    <DisclosureChevron />
                   )}
                 </div>
               </CardContent>

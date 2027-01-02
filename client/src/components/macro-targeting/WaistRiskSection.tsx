@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useMemo, useState } from "react";
 import { useMacroCalculatorCopy as useConsumerCopy } from "@/i18n/useMacroCalculatorCopy";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,8 +10,6 @@ import {
 } from "@/components/ui/collapsible";
 import {
   Ruler,
-  ChevronDown,
-  ChevronUp,
   AlertCircle,
   Check,
   X,
@@ -144,9 +143,9 @@ export default function WaistRiskSection({
                 )}
               </div>
               {isOpen ? (
-                <ChevronUp className="h-5 w-5 text-white/60" />
+                <DisclosureChevron expanded />
               ) : (
-                <ChevronDown className="h-5 w-5 text-white/60" />
+                <DisclosureChevron />
               )}
             </div>
           </CardContent>

@@ -1,3 +1,6 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
+import { PillButton } from "@/components/ui/pill-button";
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect, useRef, ChangeEvent } from "react";
 import { useLocation } from "wouter";
@@ -44,6 +47,7 @@ interface Campaign {
 }
 
 const AUDIENCE_OPTIONS = [
+  { value: "all", label: "All eligible business partners" },
   { value: "standard", label: "Standard" },
   { value: "co_branded", label: "Co-branded" },
   { value: "white_label", label: "White Label" },
@@ -153,12 +157,16 @@ function NewCampaignForm({ onCreated }: { onCreated: (c: Campaign) => void }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [monthKey, setMonthKey] = useState("");
-  const [audienceModes, setAudienceModes] = useState<string[]>([]);
+  const [audienceModes, setAudienceModes] = useState<string[]>(["all"]);
   const [saving, setSaving] = useState(false);
 
   const toggleMode = (mode: string) =>
     setAudienceModes((prev) =>
-      prev.includes(mode) ? prev.filter((m) => m !== mode) : [...prev, mode]
+      prev.includes(mode)
+        ? prev.filter((m) => m !== mode)
+        : mode === "all"
+          ? ["all"]
+          : [...prev.filter(m => m !== "all"), mode]
     );
 
   const submit = async () => {
@@ -433,6 +441,9 @@ function CampaignCard({
   onUpdate: (updated: Campaign) => void;
 }) {
   const { toast } = useToast();
+  const { t } = useTranslation();
+  const [previewAssetId, setPreviewAssetId] =
+    useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -474,6 +485,7 @@ function CampaignCard({
           .join(", ");
 
   const AUDIENCE_OPTIONS_MAP: Record<string, string> = {
+    all: "All eligible business partners",
     standard: "Standard",
     co_branded: "Co-branded",
     white_label: "White Label",
@@ -495,47 +507,49 @@ function CampaignCard({
           </div>
           <button
             onClick={() => setExpanded((e) => !e)}
-            className="p-1.5 rounded-lg bg-white/5 text-white/40 hover:text-white flex-shrink-0"
+            aria-expanded={expanded}
+            aria-label={campaign.title}
+            className="inline-flex items-center justify-center bg-transparent border-0 text-orange-400 hover:text-orange-200 flex-shrink-0"
           >
-            {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            <DisclosureChevron expanded={expanded} />
           </button>
         </div>
 
         {/* Status actions */}
         <div className="flex gap-2 mt-3">
           {campaign.status !== "published" && (
-            <button
+            <PillButton type="button" active variant="emerald" debounceMs={0}
               onClick={() => patchStatus("published")}
               disabled={saving || campaign.audienceModes.length === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/30 transition-colors disabled:opacity-40"
+              className="gap-1 disabled:opacity-40"
             >
               {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3 w-3 animate-spin" />
               ) : (
-                <Globe className="h-3.5 w-3.5" />
+                <Globe className="h-3 w-3" />
               )}
               Publish
-            </button>
+            </PillButton>
           )}
           {campaign.status === "published" && (
-            <button
+            <PillButton type="button" active variant="amber" debounceMs={0}
               onClick={() => patchStatus("draft")}
               disabled={saving}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold hover:bg-amber-500/30 transition-colors disabled:opacity-40"
+              className="gap-1 disabled:opacity-40"
             >
-              <Lock className="h-3.5 w-3.5" />
+              <Lock className="h-3 w-3" />
               Unpublish
-            </button>
+            </PillButton>
           )}
           {campaign.status !== "archived" && (
-            <button
+            <PillButton type="button" active variant="amber" debounceMs={0}
               onClick={() => patchStatus("archived")}
               disabled={saving}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white/40 text-xs font-semibold hover:bg-white/10 transition-colors disabled:opacity-40"
+              className="gap-1 disabled:opacity-40 !bg-white/5 !border-white/20 !text-gray-300 !animate-none !shadow-none"
             >
-              <Archive className="h-3.5 w-3.5" />
+              <Archive className="h-3 w-3" />
               Archive
-            </button>
+            </PillButton>
           )}
         </div>
 
@@ -553,32 +567,86 @@ function CampaignCard({
           {campaign.assets.length === 0 && (
             <p className="text-xs text-white/35 text-center py-2">No assets yet.</p>
           )}
-          {campaign.assets.map((asset) => (
-            <div
-              key={asset.id}
-              className="flex items-center justify-between gap-2 rounded-xl bg-white/5 border border-white/8 px-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="text-xs text-white font-medium truncate">
-                  {asset.label ?? ASSET_TYPE_LABELS[asset.assetType] ?? asset.filename}
-                </p>
-                <p className="text-[10px] text-white/35">
-                  {ASSET_TYPE_LABELS[asset.assetType]}
-                  {asset.captionText !== null
-                    ? " · text"
-                    : asset.byteSize
-                    ? ` · ${formatBytes(asset.byteSize)}`
-                    : ""}
-                </p>
+          {campaign.assets.map((asset) => {
+            const previewOpen = previewAssetId === asset.id;
+
+            return (
+              <div key={asset.id}
+                className="rounded-xl bg-white/5 border border-white/15 p-3 space-y-3">
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white break-words">
+                      {asset.label ?? ASSET_TYPE_LABELS[asset.assetType] ?? asset.filename}
+                    </p>
+                    <p className="text-xs text-gray-300">
+                      {ASSET_TYPE_LABELS[asset.assetType]}
+                      {asset.captionText !== null
+                        ? " · text"
+                        : asset.byteSize
+                          ? ` · ${formatBytes(asset.byteSize)}`
+                          : ""}
+                    </p>
+                  </div>
+
+                  {asset.captionText !== null && (
+                    <button
+                      type="button"
+                      aria-expanded={previewOpen}
+                      onClick={() => setPreviewAssetId(
+                        previewOpen ? null : asset.id
+                      )}
+                      className={previewOpen
+                        ? "!min-h-0 !min-w-0 inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-red-400/60 bg-red-600 px-3 py-1 text-[11px] font-semibold leading-4 text-white touch-manipulation active:scale-95"
+                        : "shrink-0 text-sm font-semibold text-orange-300"
+                      }
+                    >
+                      {t(previewOpen
+                        ? "marketingLibrary.done"
+                        : "marketingLibrary.viewText")}
+                    </button>
+                  )}
+                </div>
+
+                {previewOpen && asset.captionText !== null && (
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-white">
+                    {asset.captionText}
+                  </p>
+                )}
               </div>
-              <button
-                onClick={() => deleteAsset(asset.id)}
-                className="p-1.5 rounded-lg text-red-400/50 hover:text-red-400 hover:bg-red-400/10 transition-colors flex-shrink-0"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
+            );
+          })}
+
+          {campaign.assets.length > 0 && (
+            <details className="rounded-xl border border-white/10 p-3">
+              <summary className="cursor-pointer text-sm font-medium text-gray-300">
+                {t("marketingLibrary.manageAssets")}
+              </summary>
+
+              <div className="mt-3 space-y-3">
+                {campaign.assets.map(asset => (
+                  <div key={asset.id}
+                    className="flex items-center justify-between gap-3">
+                    <span className="text-sm text-white break-words">
+                      {asset.label ?? asset.filename}
+                    </span>
+                    <button
+                      type="button"
+                      className="!min-h-0 !min-w-0 shrink-0 rounded-full border border-red-500/40 px-3 py-1 text-[11px] font-semibold text-red-300"
+                      onClick={() => {
+                        if (window.confirm(t("marketingLibrary.confirmRemove"))) {
+                          setPreviewAssetId(null);
+                          void deleteAsset(asset.id);
+                        }
+                      }}
+                    >
+                      {t("marketingLibrary.removeAsset")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
 
           <AddAssetForm
             campaignId={campaign.id}
@@ -595,6 +663,7 @@ function CampaignCard({
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function AdminCampaignManager() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -619,31 +688,28 @@ export default function AdminCampaignManager() {
 
   return (
     <div className="min-h-screen bg-black/90 pb-28">
-      {/* Header */}
-      <div
-        className="sticky top-0 z-40 bg-black/80 backdrop-blur-md border-b border-white/10"
-        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-      >
-        <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-          <button
-            onClick={() => setLocation("/admin")}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-medium active:scale-[0.95] transition-transform"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <BackNavigationLabel label="Admin" />
-          </button>
-          <h1 className="text-lg font-bold text-white">Campaign Manager</h1>
-        </div>
-      </div>
-
       <div className="px-4 pt-4 max-w-2xl mx-auto space-y-4">
+
+        <h1 className="sr-only">
+          {t("routeTitles.campaignManager")}
+        </h1>
+
+        <button
+          type="button"
+          onClick={() => setLocation("/business-center")}
+          className="inline-flex items-center gap-2 bg-transparent border-0 text-orange-400 text-sm font-semibold"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {t("routeTitles.businessCenter")}
+        </button>
+
         {/* New campaign toggle */}
         <button
           onClick={() => setShowNewForm((v) => !v)}
           className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-orange-500/15 border border-dashed border-orange-500/30 text-orange-300 text-sm font-semibold hover:bg-orange-500/20 transition-colors"
         >
           <Plus className="h-4 w-4" />
-          New Campaign
+          {t("marketingLibrary.newCampaign")}
         </button>
 
         {showNewForm && <NewCampaignForm onCreated={handleCreated} />}
@@ -654,7 +720,7 @@ export default function AdminCampaignManager() {
           </div>
         ) : campaigns.length === 0 ? (
           <div className="text-center py-12">
-            <p className="text-white/40 text-sm">No campaigns yet.</p>
+            <p className="text-white/40 text-sm">{t("marketingLibrary.noCampaigns")}</p>
           </div>
         ) : (
           campaigns.map((c) => (

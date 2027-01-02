@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { formatCatalogProductName, genericShoppingActionName } from "@/lib/shoppingCatalogPresentation";
 import { commercialAlternativeNames } from "@/lib/ingredientAnalysisTranslation";
 import { motion, AnimatePresence } from 'framer-motion';
@@ -5,7 +6,7 @@ import type { ReactNode } from 'react';
 import type { CatalogProductEvidence } from '@shared/catalogProductMatch';
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronUp, ScanLine, ShoppingBag, Bookmark, ShoppingCart, Check } from "lucide-react";
+import { ScanLine, ShoppingBag, Bookmark, ShoppingCart, Check } from "lucide-react";
 import type { IngredientScanResult, ScoreVerdict, OutcomeVerdict, BetterAlternative } from '@/lib/photoIngredientCapture';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useQuery } from '@tanstack/react-query';
@@ -149,7 +150,7 @@ function IngredientDecoder({ items }: { items: IngredientScanResult['ingredientD
     <div className="mb-4">
       <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between mb-2">
         <p className="text-xs font-bold uppercase tracking-wide text-white/40">🔬 {t('ingredientSheet.decoder.title')}</p>
-        {open ? <ChevronUp className="w-3.5 h-3.5 text-white/25" /> : <ChevronDown className="w-3.5 h-3.5 text-white/25" />}
+        {open ? <DisclosureChevron expanded /> : <DisclosureChevron />}
       </button>
       <AnimatePresence>
         {open && (
@@ -1113,7 +1114,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
 
                   {!catalogDiscoveryOnly && <PillButton aria-expanded={detailsOpen} aria-controls="ingredient-analysis-details" onClick={() => setDetailsOpen(value => !value)}>
                     {t('ingredientSheet.simple.details', { defaultValue: "More Analysis Details" })}
-                    {detailsOpen ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
+                    {detailsOpen ? <DisclosureChevron expanded className="ml-1" /> : <DisclosureChevron className="ml-1" />}
                   </PillButton>}
                   {!catalogDiscoveryOnly && detailsOpen && <div id="ingredient-analysis-details" className="mt-4" data-testid="analysis-details">
                   {activeResult.resolvedFromDb !== undefined && <BarcodeDatabaseBadge resolvedFromDb={activeResult.resolvedFromDb} resolvedName={activeResult.resolvedName} />}

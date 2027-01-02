@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
@@ -9,7 +10,7 @@ import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/di
 import { Button } from "@/components/ui/button";
 import { ClientProfile, proStore } from "@/lib/proData";
 import { resolveClinicalProtocolLabel } from "@shared/clinical/clinicalModeResolver";
-import { LayoutDashboard, Tablet, CheckCircle2, ArrowRight, Send, Loader2, Globe, FileText, MessageSquare, Trash2, Mic, Play, Pause, Square, ChevronDown, ChevronUp, Video } from "lucide-react";
+import { LayoutDashboard, Tablet, CheckCircle2, ArrowRight, Send, Loader2, Globe, FileText, MessageSquare, Trash2, Mic, Play, Pause, Square, Video } from "lucide-react";
 import StudioMetricsSnapshot from "@/components/pro/StudioMetricsSnapshot";
 import ProClientWeightSnapshot from "@/components/pro/ProClientWeightSnapshot";
 import ProClientLabsSnapshot from "@/components/pro/ProClientLabsSnapshot";
@@ -957,7 +958,7 @@ export default function ProClientFolderModal({
                   className="flex items-center gap-1 text-[10px] text-white/50 mb-1"
                 >
                   📝 {t("studioMessages.transcript")}
-                  {transcriptExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  {transcriptExpanded ? <DisclosureChevron expanded /> : <DisclosureChevron />}
                 </button>
                 {transcriptExpanded && (
                   <p className="text-[10px] text-white/65 leading-relaxed bg-white/5 rounded-md px-2 py-1.5 italic">

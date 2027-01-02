@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 /**
  * SavedMealRow
  *
@@ -175,7 +176,7 @@ export default function SavedMealRow({
         <div data-saved-meal-controls className="pointer-events-none absolute right-3 top-3 flex h-11 items-center gap-0.5">
           {/* The chevron overlays the header button without intercepting its click target. */}
           <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center text-white/55">
-            {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            <DisclosureChevron expanded={isExpanded} />
           </span>
           {!embeddedMeal && <div className="pointer-events-auto">
             <TrashButton

@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -207,8 +208,8 @@ function CollapsibleSection({
             </span>
           )}
           {open
-            ? <ChevronUp className="w-4 h-4 text-white/30" />
-            : <ChevronDown className="w-4 h-4 text-white/30" />}
+            ? <DisclosureChevron expanded />
+            : <DisclosureChevron />}
         </div>
       </button>
       {open && (
@@ -818,8 +819,8 @@ export default function ClinicalLabsCard({ userId }: ClinicalLabsCardProps) {
                           </span>
                         )}
                         {open
-                          ? <ChevronUp className="w-4 h-4 text-rose-400/40" />
-                          : <ChevronDown className="w-4 h-4 text-rose-400/40" />}
+                          ? <DisclosureChevron expanded />
+                          : <DisclosureChevron />}
                       </div>
                     </button>
                     {open && (

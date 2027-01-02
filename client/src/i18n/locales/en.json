@@ -517,6 +517,7 @@
     "footerNote": "Some navigation and feature content may still appear in English while Spanish coverage is being verified."
   },
   "routeTitles": {
+    "campaignManager": "Campaign Manager",
     "foundingBusinessProgram": "Founding Business Partner Program",
     "organizationSetup": "Organization Setup",
     "dashboard": "Dashboard",
@@ -7955,6 +7956,48 @@
     "membership": "View Clinical Membership",
     "trainingOptional": "Chef Studio training is optional. Academy certification is not required."
   },
+  "marketingLibrary": {
+    "done": "Done",
+    "manageAssets": "Manage Assets",
+    "removeAsset": "Remove",
+    "confirmRemove": "Permanently remove this marketing asset from the campaign?",
+    "viewText": "View Text",
+    "newCampaign": "New Campaign",
+    "noCampaigns": "No campaigns yet.",
+    "adminTitle": "Admin Campaign Manager",
+    "adminDescription": "Manage platform-wide marketing materials.",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "download": "Download",
+    "downloadFailed": "Download failed. Please try again.",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "noAssets": "No materials published yet.",
+    "loadFailed": "Unable to load marketing materials.",
+    "description": "Download and use your approved marketing materials.",
+    "empty": "No campaigns available yet.",
+    "current": "Current",
+    "previous": "Previous Campaigns",
+    "types": {
+      "instagram_post": "Instagram Post",
+      "instagram_story": "Instagram Story",
+      "facebook": "Facebook",
+      "linkedin": "LinkedIn",
+      "youtube": "YouTube",
+      "podcast": "Podcast",
+      "flyer": "Flyer",
+      "poster": "Poster",
+      "email": "Email Copy",
+      "sms": "SMS / Text",
+      "blog": "Blog",
+      "video": "Video",
+      "presentation": "Presentation",
+      "press_kit": "Press Kit",
+      "caption": "Caption",
+      "script": "Script",
+      "other": "Other"
+    }
+  },
   "studioMarketing": {
     "heading": "Marketing Center",
     "monthly": "Monthly Marketing Materials",
@@ -8059,5 +8102,17 @@
     "preview": "Admin preview — this kitchen is not yet live.",
     "returnTitle": "Return to your Signature Kitchen?",
     "returnButton": "Return to Signature Kitchen"
+  },
+  "chefDirectRecipe": {
+    "textInstructions": "Paste or type your complete recipe. Put the recipe name on the first line and Servings: followed by the number on the second. Include all ingredients, quantities, equipment and cooking instructions.",
+    "textLabel": "Complete recipe",
+    "textPlaceholder": "Recipe name\nServings: 2\n\nIngredients:\n\nEquipment:\n\nCooking instructions:",
+    "textIncomplete": "Enter the recipe name on the first line, Servings: followed by a number from 1 to 100 on the second line, and the complete recipe below.",
+    "title": "Add Recipe to Catalog",
+    "instructions": "Enter your original recipe for your kitchen collection.",
+    "save": "Save to My Kitchen",
+    "saved": "Recipe added to My Kitchen Collection. Ready to review and publish.",
+    "another": "Add Another Recipe",
+    "done": "Done"
   }
 }

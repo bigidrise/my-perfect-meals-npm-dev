@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 /**
  * MetabolicConsiderations Component v1.0
  *
@@ -25,8 +26,6 @@ import {
 import {
   Heart,
   Info,
-  ChevronDown,
-  ChevronUp,
   AlertCircle,
   Check,
   X,
@@ -149,9 +148,9 @@ export default function MetabolicConsiderations({
                 )}
               </div>
               {isOpen ? (
-                <ChevronUp className="h-5 w-5 text-white/60" />
+                <DisclosureChevron expanded />
               ) : (
-                <ChevronDown className="h-5 w-5 text-white/60" />
+                <DisclosureChevron />
               )}
             </div>
           </CardContent>

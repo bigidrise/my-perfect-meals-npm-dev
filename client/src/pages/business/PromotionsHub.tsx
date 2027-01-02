@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
@@ -7,7 +8,7 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, Plus, Copy, Check, Pause, Play, Trash2,
-  Tag, Clock, Users, ChevronDown, ChevronUp, Zap, QrCode,
+  Tag, Clock, Users, Zap, QrCode,
 } from "lucide-react";
 import QRCode from "qrcode";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
@@ -349,7 +350,7 @@ function PromoCard({ promo, onStatusChange, onDelete }: {
               <p className="text-sm font-bold text-white">{promo.redemption_count}</p>
               <p className="text-[10px] text-white/40">used{promo.max_uses ? ` / ${promo.max_uses}` : ""}</p>
             </div>
-            {expanded ? <ChevronUp className="w-4 h-4 text-white/30" /> : <ChevronDown className="w-4 h-4 text-white/30" />}
+            {expanded ? <DisclosureChevron expanded /> : <DisclosureChevron />}
           </div>
         </div>
       </button>

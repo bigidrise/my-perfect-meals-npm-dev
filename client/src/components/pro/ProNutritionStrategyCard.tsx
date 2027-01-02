@@ -1,8 +1,9 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { useState, useEffect } from "react";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
-import { Loader2, AlertTriangle, Syringe, Pill, ChevronDown, ChevronUp } from "lucide-react";
+import { Loader2, AlertTriangle, Syringe, Pill} from "lucide-react";
 
 interface NutritionStrategyData {
   hasData: boolean;
@@ -238,7 +239,7 @@ export default function ProNutritionStrategyCard({ clientId, isPhysician }: Prop
               onClick={() => setShowPhysician(p => !p)}
               className="flex items-center gap-1.5 text-[10px] font-semibold text-white/35 uppercase tracking-widest hover:text-white/50 transition-colors"
             >
-              {showPhysician ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+              {showPhysician ? <DisclosureChevron expanded /> : <DisclosureChevron />}
               Physician Details
             </button>
 

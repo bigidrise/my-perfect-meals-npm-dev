@@ -62,6 +62,7 @@ export default function CreatorStudioPage() {
   const { requestUpgrade } = useUpgradeModal();
   const [recipeMakerOpen, setRecipeMakerOpen] = useState(false);
   const [recipeEditorOpen, setRecipeEditorOpen] = useState(false);
+  const [catalogEditorOpen, setCatalogEditorOpen] = useState(false);
   const [chefDraft, setChefDraft] = useState<ChefRecipeDraft | null>(null);
 
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
@@ -130,6 +131,31 @@ export default function CreatorStudioPage() {
               );
             }}
           />
+        )}
+
+        {profile?.isActive && (
+          profile.creatorCategory === "chef_kitchen" ||
+          profile.type === "chef" ||
+          profile.type === "baker"
+        ) && (
+          <button
+            type="button"
+            onClick={() => {
+              if (!hasActivePaidSubscription(user)) {
+                requestUpgrade({
+                  requiredTier: "essential",
+                  featureName: "Recipe Catalog",
+                });
+                return;
+              }
+              setCatalogEditorOpen(true);
+            }}
+            className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl p-4 text-sm font-semibold text-white border border-teal-300/50 transition-all hover:brightness-110"
+          style={{ backgroundImage: "radial-gradient(ellipse at center, rgba(255,255,255,0.20), transparent 70%), linear-gradient(100deg, #064e3b, #0f766e, #064e3b)", boxShadow: "0 0 16px rgba(45,212,191,0.25)" }}
+          >
+            <Plus className="h-5 w-5" />
+            {t("chefDirectRecipe.title")}
+          </button>
         )}
 
         <div className="relative mb-4">
@@ -214,6 +240,29 @@ export default function CreatorStudioPage() {
           </div>
           </div>
         </div>
+        )}
+
+        {catalogEditorOpen && (
+          <ChefRecipeEditor
+            open={catalogEditorOpen}
+            onOpenChange={setCatalogEditorOpen}
+            initialDraft={{
+              title: "",
+              servings: null,
+              ingredients: [],
+              instructions: [],
+              equipment: [],
+            }}
+            onCatalogSaved={entry => {
+              setProfile(current => current ? {
+                ...current,
+                catalogMeals: [
+                  entry,
+                  ...current.catalogMeals.filter(item => item.id !== entry.id),
+                ],
+              } : current);
+            }}
+          />
         )}
 
         {chefDraft && recipeEditorOpen && <ChefRecipeEditor

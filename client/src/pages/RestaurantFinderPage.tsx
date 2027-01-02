@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState } from "react";
@@ -13,8 +14,6 @@ import {
   Navigation,
   Search,
   Star,
-  ChevronDown,
-  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -140,7 +139,7 @@ function RestaurantCard({ r }: { r: ScoredRestaurant }) {
         onClick={() => setExpanded((v) => !v)}
         className="flex items-center gap-1 text-xs text-white/50 hover:text-white/80 transition-colors"
       >
-        {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+        {expanded ? <DisclosureChevron expanded /> : <DisclosureChevron />}
         {expanded ? "Hide details" : "Why this result?"}
       </button>
 

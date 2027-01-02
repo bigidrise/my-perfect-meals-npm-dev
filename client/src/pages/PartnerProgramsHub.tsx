@@ -3,7 +3,7 @@ import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Megaphone, ChevronRight } from "lucide-react";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { BC_GRADIENT } from "@/components/BusinessCenterShell";
 import { useAuth } from "@/contexts/AuthContext";
@@ -43,6 +43,33 @@ export default function PartnerProgramsHub() {
           )}
           <WalkthroughPageButton />
         </div>
+        {user?.isAdmin === true && (
+          <div className="px-4 mb-4">
+            <button
+              type="button"
+              data-testid="admin-campaign-manager-entry"
+              onClick={() => setLocation("/admin/campaigns")}
+              className="w-full flex items-center gap-3 rounded-2xl border border-teal-300/50 p-4 text-left text-white transition-all hover:brightness-110"
+              style={{
+                backgroundImage:
+                  "radial-gradient(ellipse at center, rgba(255,255,255,0.20), transparent 70%), linear-gradient(100deg, #064e3b, #0f766e, #064e3b)",
+                boxShadow: "0 0 16px rgba(45,212,191,0.25)",
+              }}
+            >
+              <Megaphone className="h-7 w-7 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-base font-bold">
+                  {t("marketingLibrary.adminTitle")}
+                </p>
+                <p className="text-sm text-white mt-1">
+                  {t("marketingLibrary.adminDescription")}
+                </p>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0" />
+            </button>
+          </div>
+        )}
+
         <PartnershipsLandingView
           mode="authenticated"
           isAdmin={Boolean(user?.isAdmin)}

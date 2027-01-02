@@ -1,11 +1,11 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Download,
   Copy,
   CheckCircle2,
   Loader2,
-  ChevronDown,
-  ChevronUp,
   AlertCircle,
   Image as ImageIcon,
   FileText,
@@ -56,9 +56,9 @@ const ASSET_TYPE_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-function formatMonthKey(key: string): string {
+function formatMonthKey(key: string, language: string): string {
   try {
-    return new Date(key + "-01T12:00:00").toLocaleDateString("en-US", {
+    return new Date(key + "-01T12:00:00").toLocaleDateString(language, {
       month: "long",
       year: "numeric",
     });
@@ -87,6 +87,7 @@ function AssetTypeIcon({ mimeType, assetType }: { mimeType: string | null; asset
 // ─── Text asset (caption, email copy, script) ────────────────────────────────
 
 function TextAssetRow({ asset }: { asset: Asset }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
@@ -105,10 +106,10 @@ function TextAssetRow({ asset }: { asset: Asset }) {
           <FileText className="h-4 w-4 text-orange-400 flex-shrink-0" />
           <div className="min-w-0">
             <p className="text-sm text-white font-medium truncate">
-              {asset.label ?? ASSET_TYPE_LABELS[asset.assetType] ?? asset.filename}
+              {asset.label ?? t(`marketingLibrary.types.${asset.assetType}`, { defaultValue: ASSET_TYPE_LABELS[asset.assetType] ?? asset.filename }) ?? asset.filename}
             </p>
             <p className="text-[10px] text-white/40">
-              {ASSET_TYPE_LABELS[asset.assetType] ?? "Text"}
+              {t(`marketingLibrary.types.${asset.assetType}`, { defaultValue: ASSET_TYPE_LABELS[asset.assetType] ?? asset.filename }) ?? "Text"}
             </p>
           </div>
         </div>
@@ -118,9 +119,9 @@ function TextAssetRow({ asset }: { asset: Asset }) {
             className="p-1.5 rounded-lg bg-white/10 text-white/50 hover:text-white transition-colors"
           >
             {expanded ? (
-              <ChevronUp className="h-3.5 w-3.5" />
+              <DisclosureChevron expanded />
             ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <DisclosureChevron />
             )}
           </button>
           <button
@@ -132,7 +133,7 @@ function TextAssetRow({ asset }: { asset: Asset }) {
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
-            {copied ? "Copied!" : "Copy"}
+            {t(copied ? "marketingLibrary.copied" : "marketingLibrary.copy")}
           </button>
         </div>
       </div>
@@ -153,10 +154,11 @@ function TextAssetRow({ asset }: { asset: Asset }) {
 function FileAssetRow({ asset, campaignId, scope }: {
   asset: Asset;
   campaignId: string;
-  scope?: "personal" | "organization";
+  scope?: "personal" | "organization" | "chef";
 }) {
   const scopeQuery = scope ? `?scope=${scope}` : "";
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [downloading, setDownloading] = useState(false);
 
   const download = async () => {
@@ -180,7 +182,7 @@ function FileAssetRow({ asset, campaignId, scope }: {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch {
-      toast({ variant: "destructive", description: "Download failed. Please try again." });
+      toast({ variant: "destructive", description: t("marketingLibrary.downloadFailed") });
     } finally {
       setDownloading(false);
     }
@@ -193,10 +195,10 @@ function FileAssetRow({ asset, campaignId, scope }: {
           <AssetTypeIcon mimeType={asset.mimeType} assetType={asset.assetType} />
           <div className="min-w-0">
             <p className="text-sm text-white font-medium truncate">
-              {asset.label ?? ASSET_TYPE_LABELS[asset.assetType] ?? asset.filename}
+              {asset.label ?? t(`marketingLibrary.types.${asset.assetType}`, { defaultValue: ASSET_TYPE_LABELS[asset.assetType] ?? asset.filename }) ?? asset.filename}
             </p>
             <p className="text-[10px] text-white/40">
-              {ASSET_TYPE_LABELS[asset.assetType] ?? asset.assetType}
+              {t(`marketingLibrary.types.${asset.assetType}`, { defaultValue: ASSET_TYPE_LABELS[asset.assetType] ?? asset.filename }) ?? asset.assetType}
               {asset.byteSize ? ` · ${formatBytes(asset.byteSize)}` : ""}
             </p>
           </div>
@@ -211,7 +213,7 @@ function FileAssetRow({ asset, campaignId, scope }: {
           ) : (
             <Download className="h-3.5 w-3.5" />
           )}
-          {downloading ? "…" : "Download"}
+          {downloading ? "…" : t("marketingLibrary.download")}
         </button>
       </div>
     </div>
@@ -222,8 +224,9 @@ function FileAssetRow({ asset, campaignId, scope }: {
 
 function CampaignCard({ campaign, scope }: {
   campaign: Campaign;
-  scope?: "personal" | "organization";
+  scope?: "personal" | "organization" | "chef";
 }) {
+  const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   const fileAssets = campaign.assets.filter((a) => a.captionText === null);
   const textAssets = campaign.assets.filter((a) => a.captionText !== null);
@@ -236,16 +239,16 @@ function CampaignCard({ campaign, scope }: {
       >
         <div>
           <p className="text-sm font-bold text-white">{campaign.title}</p>
-          <p className="text-xs text-white/50 mt-0.5">{formatMonthKey(campaign.monthKey)}</p>
+          <p className="text-xs text-white/50 mt-0.5">{formatMonthKey(campaign.monthKey, i18n.language)}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-white/35">
-            {campaign.assets.length} item{campaign.assets.length !== 1 ? "s" : ""}
+            {t("marketingLibrary.items", { count: campaign.assets.length })}
           </span>
           {expanded ? (
-            <ChevronUp className="h-4 w-4 text-white/40" />
+            <DisclosureChevron expanded />
           ) : (
-            <ChevronDown className="h-4 w-4 text-white/40" />
+            <DisclosureChevron />
           )}
         </div>
       </button>
@@ -256,7 +259,7 @@ function CampaignCard({ campaign, scope }: {
             <p className="text-xs text-white/50 mb-3 leading-relaxed">{campaign.description}</p>
           )}
           {campaign.assets.length === 0 && (
-            <p className="text-xs text-white/35 text-center py-4">No assets published yet.</p>
+            <p className="text-xs text-white/35 text-center py-4">{t("marketingLibrary.noAssets")}</p>
           )}
           {fileAssets.map((asset) => (
             <FileAssetRow key={asset.id} asset={asset} campaignId={campaign.id} scope={scope} />
@@ -273,8 +276,9 @@ function CampaignCard({ campaign, scope }: {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function MonthlyMarketing(
-  { scope }: { scope?: "personal" | "organization" }
+  { scope }: { scope?: "personal" | "organization" | "chef" }
 ) {
+  const { t } = useTranslation();
   const scopeQuery = scope ? `?scope=${scope}` : "";
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
@@ -290,7 +294,7 @@ export default function MonthlyMarketing(
         return r.json();
       })
       .then((data) => setCampaigns(data.campaigns ?? []))
-      .catch(() => setError("Failed to load campaigns"))
+      .catch(() => setError("marketingLibrary.loadFailed"))
       .finally(() => setLoading(false));
   }, []);
 
@@ -306,7 +310,7 @@ export default function MonthlyMarketing(
     return (
       <div className="text-center py-12">
         <AlertCircle className="h-7 w-7 text-red-400/60 mx-auto mb-2" />
-        <p className="text-white/60 text-sm">{error}</p>
+        <p className="text-white/60 text-sm">{t(error)}</p>
       </div>
     );
   }
@@ -318,15 +322,14 @@ export default function MonthlyMarketing(
   return (
     <div className="space-y-5">
       <p className="text-xs text-white/40 text-center leading-relaxed">
-        Download assets and copy for your marketing materials. Only campaigns approved for your
-        account type are shown.
+        {t("marketingLibrary.description")}
       </p>
 
       {campaigns.length === 0 && (
         <div className="text-center py-12">
-          <p className="text-white/50 text-sm">No campaigns available yet.</p>
+          <p className="text-white/50 text-sm">{t("marketingLibrary.empty")}</p>
           <p className="text-white/35 text-xs mt-1">
-            Monthly campaigns will appear here once published.
+            {t("studioMarketing.awaitingMaterials")}
           </p>
         </div>
       )}
@@ -334,7 +337,7 @@ export default function MonthlyMarketing(
       {current.length > 0 && (
         <div className="space-y-3">
           <p className="text-[10px] font-semibold text-orange-400 uppercase tracking-wider">
-            Current
+            {t("marketingLibrary.current")}
           </p>
           {current.map((c) => (
             <CampaignCard key={c.id} campaign={c} scope={scope} />
@@ -345,7 +348,7 @@ export default function MonthlyMarketing(
       {previous.length > 0 && (
         <div className="space-y-3">
           <p className="text-[10px] font-semibold text-white/40 uppercase tracking-wider">
-            Previous Campaigns
+            {t("marketingLibrary.previous")}
           </p>
           {previous.map((c) => (
             <CampaignCard key={c.id} campaign={c} scope={scope} />

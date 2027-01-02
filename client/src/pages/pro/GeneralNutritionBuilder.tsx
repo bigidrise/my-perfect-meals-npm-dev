@@ -1,3 +1,4 @@
+import { WeekNavigationChevron, WEEK_NAVIGATION_BUTTON_STYLES } from "@/components/ui/week-navigation-chevron";
 import { aggregateNutrient, isIncompleteNutrition, hasNutrient } from "@shared/knownNutrition";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
@@ -941,10 +942,10 @@ function WeeklyMealBoardContent() {
               <button
                 type="button"
                 onClick={onPrevWeek}
-                className="rounded-md px-2 py-1 border border-white/20 text-white/80 hover:bg-white/10 transition-colors"
+                className={WEEK_NAVIGATION_BUTTON_STYLES}
                 aria-label={t("metabolicBuilder.prevWeek")}
               >
-                ‹
+                <WeekNavigationChevron direction="left" />
               </button>
               <div className="text-sm font-medium text-white/90">
                 {weekStartISO ? formatWeekLabel(weekStartISO, undefined, i18n.resolvedLanguage === "es" ? "es" : "en") : t("metabolicBuilder.loadingBoard")}
@@ -952,10 +953,10 @@ function WeeklyMealBoardContent() {
               <button
                 type="button"
                 onClick={onNextWeek}
-                className="rounded-md px-2 py-1 border border-white/20 text-white/80 hover:bg-white/10 transition-colors"
+                className={WEEK_NAVIGATION_BUTTON_STYLES}
                 aria-label={t("metabolicBuilder.nextWeek")}
               >
-                ›
+                <WeekNavigationChevron direction="right" />
               </button>
             </div>
           </div>

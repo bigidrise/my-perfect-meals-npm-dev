@@ -1,10 +1,9 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import "./ShoppingListResponsive.css";
 import { motion } from "framer-motion";
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
   Edit2,
   Home,
   ShoppingCart,
@@ -1297,9 +1296,9 @@ export default function ShoppingListMasterView() {
                     </span>
                   </div>
                   {purchasedOpen ? (
-                    <ChevronUp className="h-5 w-5" />
+                    <DisclosureChevron expanded />
                   ) : (
-                    <ChevronDown className="h-5 w-5" />
+                    <DisclosureChevron />
                   )}
                 </button>
                 {purchasedOpen && (

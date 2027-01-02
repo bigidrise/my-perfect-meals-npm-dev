@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Dumbbell, Trophy, ChevronRight, ChevronLeft, Zap, Calendar as CalendarIcon, Check } from "lucide-react";
+import { Dumbbell, Trophy, ChevronRight, ArrowLeft, Zap, Calendar as CalendarIcon, Check } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PillButton } from "@/components/ui/pill-button";
@@ -721,8 +721,8 @@ export default function PerformanceNutritionSetupForm({
                     <select
                       value={selected}
                       onChange={e => setWeeklySchedule(prev => ({ ...prev, [day.key]: e.target.value as APNSessionType }))}
-                      className="flex-1 bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-white text-sm font-semibold outline-none focus:border-orange-500/60 transition-colors appearance-none"
-                      style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff60' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\")", backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center" }}
+                      className="flex-1 min-w-0 bg-white/5 border border-white/15 rounded-xl pl-3 pr-10 py-2 text-white text-sm font-semibold outline-none focus:border-orange-500/60 transition-colors appearance-none"
+                      style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23fb923c' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\")", backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center" }}
                     >
                       {APN_SESSION_TYPES.map(s => (
                         <option key={s.value} value={s.value} className="bg-zinc-900 text-white">
@@ -910,24 +910,25 @@ export default function PerformanceNutritionSetupForm({
 
       {/* Sticky footer — back / next / save */}
       <div
-        className="sticky bottom-0 bg-black/80 backdrop-blur-md border-t border-white/10 px-5 pt-3 flex gap-3 flex-shrink-0"
+        className="sticky bottom-0 bg-black/80 backdrop-blur-md border-t border-white/10 px-5 pt-3 flex items-center gap-3 flex-shrink-0"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.25rem)" }}
       >
         {onCancel && step === 0 && (
-          <button
+          <PillButton
             type="button"
+            debounceMs={0}
             onClick={onCancel}
-            className="px-4 py-3 rounded-xl border border-white/15 text-white/70 text-sm font-semibold"
+            className="!bg-white/5 !border-white/20 !text-gray-300 !animate-none !shadow-none"
           >
             Cancel
-          </button>
+          </PillButton>
         )}
         {step > 0 && (
           <button
             onClick={() => setStep(s => s - 1)}
-            className="flex items-center gap-1.5 px-4 py-3 rounded-xl bg-white/10 text-white/70 text-sm font-semibold"
+            className="inline-flex min-h-11 items-center gap-1.5 px-1 border-0 bg-transparent shadow-none text-orange-400 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400"
           >
-            <ChevronLeft className="w-4 h-4" /> {t("performanceSetup.back")}
+            <ArrowLeft className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" /> {t("performanceSetup.back")}
           </button>
         )}
         <button
@@ -944,7 +945,7 @@ export default function PerformanceNutritionSetupForm({
           ) : isLastStep ? (
             <><Zap className="w-4 h-4" /> {t("performanceSetup.activateProtocol")}</>
           ) : (
-            <>{t("performanceSetup.next")} <ChevronRight className="w-4 h-4" /></>
+            <>{t("performanceSetup.next")} <ChevronRight className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" /></>
           )}
         </button>
       </div>

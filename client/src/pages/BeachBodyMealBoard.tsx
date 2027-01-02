@@ -1,3 +1,4 @@
+import { WeekNavigationChevron, WEEK_NAVIGATION_BUTTON_STYLES } from "@/components/ui/week-navigation-chevron";
 import { projectChefMealBoardNutrition } from "@/lib/chefMealBoardHandoff";
 import { useTranslation } from "react-i18next";
 import { knownSubtotals } from "@shared/knownNutrition";
@@ -1313,11 +1314,11 @@ function BeachBodyMealBoardContent() {
                 <button
                   type="button"
                   onClick={onPrevWeek}
-                  className="rounded-md px-2 py-1 border border-white/20 text-white/80 hover:bg-white/10 transition-colors"
+                  className={WEEK_NAVIGATION_BUTTON_STYLES}
                   aria-label={navigationLabel("Previous week")}
                   data-testid="button-prev-week"
                 >
-                  ‹
+                  <WeekNavigationChevron direction="left" />
                 </button>
 
                 <div className="text-sm font-medium text-white/90">
@@ -1327,11 +1328,11 @@ function BeachBodyMealBoardContent() {
                 <button
                   type="button"
                   onClick={onNextWeek}
-                  className="rounded-md px-2 py-1 border border-white/20 text-white/80 hover:bg-white/10 transition-colors"
+                  className={WEEK_NAVIGATION_BUTTON_STYLES}
                   aria-label="Next week"
                   data-testid="button-next-week"
                 >
-                  ›
+                  <WeekNavigationChevron direction="right" />
                 </button>
               </div>
             </div>

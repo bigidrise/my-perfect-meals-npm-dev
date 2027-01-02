@@ -1,5 +1,6 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState } from "react";
-import { ChevronDown, ChevronUp, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import {
   getActiveProtocols,
@@ -111,9 +112,9 @@ export default function ProtocolVisibilityPanel({
           </span>
         </div>
         {open ? (
-          <ChevronUp className="h-3 w-3 text-white/35 flex-shrink-0" />
+          <DisclosureChevron expanded />
         ) : (
-          <ChevronDown className="h-3 w-3 text-white/35 flex-shrink-0" />
+          <DisclosureChevron />
         )}
       </button>
 

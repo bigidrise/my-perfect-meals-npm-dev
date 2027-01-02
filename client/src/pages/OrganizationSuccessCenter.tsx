@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useMemo, useState } from "react";
 import { useLocation } from "wouter";
@@ -6,8 +7,6 @@ import { useOrgFlag } from "@/contexts/OrgContext";
 import {
   ChevronLeft,
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   BookOpen,
   Users,
   UserPlus,
@@ -714,9 +713,9 @@ export default function OrganizationSuccessCenter() {
                   <p className="text-white/50 text-xs mt-0.5 leading-tight">{mod.subtitle}</p>
                 </div>
                 {isOpen ? (
-                  <ChevronUp className="w-4 h-4 text-white/40 flex-shrink-0" />
+                  <DisclosureChevron expanded />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-white/40 flex-shrink-0" />
+                  <DisclosureChevron />
                 )}
               </button>
               {isOpen && (

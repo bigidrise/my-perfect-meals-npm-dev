@@ -1,3 +1,4 @@
+import { PillButton } from "@/components/ui/pill-button";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { menuFailureMessage } from "@shared/menuFailureMessage";
@@ -1037,7 +1038,7 @@ export default function MyPerfectMenu() {
         <details className="group mt-4 rounded-2xl border border-white/15 bg-black/45 px-5 py-4 shadow-xl backdrop-blur-xl">
           <summary data-walkthrough-target="menu-how-it-works" className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-violet-100 [&::-webkit-details-marker]:hidden">
             <span>{t("How It Works")}</span>
-            <span className="text-lg leading-none text-violet-300 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+            <span className="text-lg leading-none text-orange-400 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
           </summary>
           <div className="mt-4 grid gap-3 border-t border-white/10 pt-4 sm:grid-cols-2">
             {[
@@ -1098,9 +1099,9 @@ export default function MyPerfectMenu() {
                  )}
               </div>
                {!loadingIdeas && restorationStatus === "succeeded" && (
-                 <div className="flex flex-wrap gap-2">
+                 <div className="flex flex-wrap items-center gap-2">
                     {/* Leaves this list without removing it; only Clear removes saved ideas. */}
-                    <button type="button" onClick={handleBack} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white">
+                    <button type="button" onClick={handleBack} className="inline-flex min-h-11 items-center gap-1.5 border-0 bg-transparent shadow-none px-1 text-sm font-semibold text-orange-400 hover:text-orange-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Back to Menu")}
                     </button>
                     {builderContext?.key === "performance_competition" && (
@@ -1117,8 +1118,8 @@ export default function MyPerfectMenu() {
                         {t("Change date or slot")}
                       </button>
                     )}
-                   <button type="button" onClick={clearCategory} className="min-h-10 rounded-xl border border-red-300/20 bg-red-950/25 px-4 text-sm font-semibold text-red-100/75">{t("Clear")}</button>
-                    <button data-walkthrough-target="menu-try-more" type="button" onClick={() => setTryMoreOpen(true)} className="min-h-10 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-white/70">{t("Try 3 More")}</button>
+                   <PillButton type="button" debounceMs={0} onClick={clearCategory} className="!bg-white/5 !border-white/20 !text-gray-300 !animate-none !shadow-none">{t("Clear")}</PillButton>
+                    <PillButton data-walkthrough-target="menu-try-more" type="button" debounceMs={0} onClick={() => setTryMoreOpen(true)}>{t("Try 3 More")}</PillButton>
                  </div>
                )}
             </div>

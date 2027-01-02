@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState, useRef } from "react";
@@ -7,7 +8,7 @@ import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   PawPrint, Plus, ChefHat, Search, Heart, Crown, ArrowRight,
-  ArrowLeft, BookOpen, Archive, RotateCcw, ChevronDown, ChevronUp, Camera,
+  ArrowLeft, BookOpen, Archive, RotateCcw, Camera,
 } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -375,7 +376,7 @@ export default function CompanionNutritionHub() {
                             setExpandedActionId(actionOpen ? null : profile.id);
                             setMemorialMsg("");
                           }}>
-                            {actionOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                            {actionOpen ? <DisclosureChevron expanded /> : <DisclosureChevron />}
                           </PillButton>
                         </div>
                       </div>
@@ -576,7 +577,7 @@ export default function CompanionNutritionHub() {
                 <h2 className="text-white/50 font-semibold text-sm">{t("Previous Companions")}</h2>
                 <span className="text-white/25 text-[10px]">({previousProfiles.length})</span>
               </div>
-              {showPrevious ? <ChevronUp className="h-4 w-4 text-white/25" /> : <ChevronDown className="h-4 w-4 text-white/25" />}
+              {showPrevious ? <DisclosureChevron expanded /> : <DisclosureChevron />}
             </button>
 
             <AnimatePresence>

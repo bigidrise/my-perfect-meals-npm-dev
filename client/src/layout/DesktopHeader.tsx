@@ -91,6 +91,7 @@ const ROUTE_KEY_MAP: Record<string, string> = {
   "/business/start": "businessPilot",
   "/business/setup": "organizationSetup",
   "/partner-center": "partnerCenter",
+  "/admin/campaigns": "campaignManager",
   "/affiliate-dashboard": "partnerRevenueCenter",
   "/creator-studio": "creatorBrandStudio",
   "/business-center/creator-studio": "creatorBrandStudio",

@@ -1,4 +1,9 @@
-import { chefRecipeEquipmentSchema } from "./chefAuthoredRecipe";
+import {
+  chefRecipeEquipmentSchema,
+  type ChefAuthoredRecipe,
+  type ChefCatalogTextRecipe,
+  CHEF_CATALOG_TEXT_LIMIT,
+} from "./chefAuthoredRecipe";
 import { z } from "zod";
 import { readRecipePackage } from "./recipePackage";
 import { resolveRecipeYield, resolveNutritionDivisor } from "./recipeServingContract";
@@ -34,11 +39,22 @@ const recipeSchema = z.object({
   }).optional(),
 });
 
+const pastedRecipeSchema = recipeSchema.extend({
+  format: z.literal("original-text"),
+  ingredients: z.array(ingredientSchema).length(0),
+  instructions: z.string()
+    .max(CHEF_CATALOG_TEXT_LIMIT)
+    .refine(value => Boolean(value.trim())),
+});
+
 export const chefRecipeSourceSchema = z.object({
   version: z.literal(1),
   kind: z.literal("chef-recipe-source"),
   title: text,
-  recipes: z.array(recipeSchema).min(1).max(30),
+  recipes: z.array(z.union([
+    pastedRecipeSchema,
+    recipeSchema.extend({ format: z.undefined().optional() }),
+  ])).min(1).max(30),
   preparationGuide: z.object({
     title: text,
     sections: z.array(z.object({
@@ -145,5 +161,42 @@ export function buildChefRecipeSource(
     kind: "chef-recipe-source",
     title,
     recipes: [projectRecipe(data, title)],
+  });
+}
+
+
+export function buildChefAuthoredRecipeSource(
+  recipe: ChefAuthoredRecipe | ChefCatalogTextRecipe
+): ChefRecipeSource {
+  if ("originalText" in recipe) {
+    return chefRecipeSourceSchema.parse({
+      version: 1,
+      kind: "chef-recipe-source",
+      title: recipe.title,
+      recipes: [{
+        name: recipe.title,
+        servings: recipe.servings,
+        format: "original-text",
+        ingredients: [],
+        instructions: recipe.originalText,
+      }],
+    });
+  }
+
+  if (!("ingredients" in recipe)) {
+    throw new Error("Invalid authored recipe");
+  }
+
+  return chefRecipeSourceSchema.parse({
+    version: 1,
+    kind: "chef-recipe-source",
+    title: recipe.title,
+    recipes: [{
+      name: recipe.title,
+      servings: recipe.servings,
+      ingredients: recipe.ingredients.map(projectIngredient),
+      instructions: recipe.instructions,
+      equipment: recipe.equipment,
+    }],
   });
 }

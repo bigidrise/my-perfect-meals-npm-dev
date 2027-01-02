@@ -30,7 +30,24 @@ function RecipeBody({
     <div className="space-y-5 text-white break-words">
       <h3 className="text-lg font-semibold">{source.title}</h3>
 
-      {source.recipes.map((recipe, index) => (
+      {source.recipes.map((recipe, index) =>
+        recipe.format === "original-text" ? (
+          <section key={index} className="space-y-3">
+            <p className="text-sm whitespace-pre-wrap">
+              {recipe.instructions}
+            </p>
+
+            {onPersonalize && (
+              <button
+                type="button"
+                onClick={() => onPersonalize(recipe)}
+                className="w-full rounded-xl bg-orange-600 p-3 text-sm font-semibold text-white"
+              >
+                {t("chefCatalog.personalize")}
+              </button>
+            )}
+          </section>
+        ) : (
         <section key={index} className="space-y-3">
           <h4 className="font-semibold">{recipe.name}</h4>
           <p className="text-sm">
@@ -327,6 +344,13 @@ export function ChefPublishedRecipeButton({
 
     if (!user?.onboardingCompletedAt) {
       setProfileRequired(true);
+      return;
+    }
+
+    if (recipe.format === "original-text") {
+      setOpen(false);
+      setPreparedServings(recipe.servings);
+      setPreparedRecipe(recipe.instructions);
       return;
     }
 

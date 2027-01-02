@@ -1,11 +1,10 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import {
   ArrowLeft,
   RefreshCw,
-  ChevronDown,
-  ChevronUp,
   Bug,
   User,
   MapPin,
@@ -108,7 +107,7 @@ function DiagnosticPanel({ diagnostics }: { diagnostics: Diagnostics }) {
             </span>
           )}
         </span>
-        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        {open ? <DisclosureChevron expanded /> : <DisclosureChevron />}
       </button>
 
       {open && (

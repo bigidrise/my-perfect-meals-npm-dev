@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 /**
  * NutritionPersonalizationSummaryCard
  *
@@ -11,7 +12,7 @@
  */
 
 import { useState } from "react";
-import { Bell, ChevronDown, ChevronUp, ShieldCheck, Layers, FlaskConical, Activity, Droplets } from "lucide-react";
+import { Bell, ShieldCheck, Layers, FlaskConical, Activity, Droplets } from "lucide-react";
 import { useNutritionSummary } from "@/hooks/useNutritionSummary";
 import { NutritionMacroStrip } from "./NutritionMacroStrip";
 import type { NutritionPersonalizationSummary, NutritionSummaryHealthItem } from "@/types/nutritionSummary";
@@ -245,8 +246,8 @@ export function NutritionPersonalizationSummaryCard({
           {expanded ? t("showLess") : t("showMore")}
         </span>
         {expanded
-          ? <ChevronUp className="w-3.5 h-3.5 text-orange-400 flex-shrink-0" />
-          : <ChevronDown className="w-3.5 h-3.5 text-orange-400 flex-shrink-0" />
+          ? <DisclosureChevron expanded />
+          : <DisclosureChevron />
         }
       </button>
 

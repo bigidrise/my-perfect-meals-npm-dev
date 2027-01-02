@@ -1,9 +1,10 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { PillButton } from "@/components/ui/pill-button";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, ChevronUp, AlertTriangle, CheckCircle, ClipboardList, Clock } from "lucide-react";
+import { AlertTriangle, CheckCircle, ClipboardList, Clock } from "lucide-react";
 import { useGlp1HubCheckin } from "@/hooks/useGlp1HubCheckin";
 import type { HubCheckinPayload } from "../../../../shared/glp1-schema";
 
@@ -210,9 +211,9 @@ function AdaptationCard({
               {t("glp1Checkin.nutritionAdjustments", { count: entries.length })}
             </span>
             {expanded ? (
-              <ChevronUp className="w-4 h-4 text-white/50" />
+              <DisclosureChevron expanded />
             ) : (
-              <ChevronDown className="w-4 h-4 text-white/50" />
+              <DisclosureChevron />
             )}
           </button>
 

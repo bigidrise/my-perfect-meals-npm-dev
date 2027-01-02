@@ -22,9 +22,9 @@ export default function PerformanceNutritionSetupPage() {
       >
         <button
           onClick={() => setLocation(returnTo)}
-          className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center border-0 bg-transparent shadow-none shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400"
         >
-          <ArrowLeft className="w-4 h-4 text-white" /><span className="sr-only"><BackNavigationLabel /></span>
+          <ArrowLeft className="h-5 w-5 text-orange-400" strokeWidth={2.5} aria-hidden="true" /><span className="sr-only"><BackNavigationLabel /></span>
         </button>
         <div className="flex items-center gap-2 flex-1">
           <div className="w-7 h-7 rounded-lg bg-orange-600/20 border border-orange-500/30 flex items-center justify-center">

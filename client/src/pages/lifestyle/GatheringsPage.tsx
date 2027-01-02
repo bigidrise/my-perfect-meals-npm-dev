@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useState, useEffect, useRef } from "react";
@@ -25,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
-import { Brain, Sparkles, ArrowLeft, ChefHat, Users, Star, Minus, Plus, Check, X, Mic, MicOff, ChevronDown, ChevronUp } from "lucide-react";
+import { Brain, Sparkles, ArrowLeft, ChefHat, Users, Star, Minus, Plus, Check, X, Mic, MicOff} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   isAllergyRelatedError,
@@ -900,8 +901,8 @@ export default function UltimateExperiencesPage() {
                             </span>
                           </div>
                           {dishAccordionOpen
-                            ? <ChevronUp className="h-4 w-4 text-white/40" />
-                            : <ChevronDown className="h-4 w-4 text-white/40" />}
+                            ? <DisclosureChevron expanded />
+                            : <DisclosureChevron />}
                         </button>
 
                         {/* Expanded content */}

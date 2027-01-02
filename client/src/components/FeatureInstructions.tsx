@@ -1,5 +1,6 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -27,9 +28,9 @@ export function FeatureInstructions({ steps }: FeatureInstructionsProps) {
             <span className="font-semibold">How to Use This Feature</span>
           </span>
           {isOpen ? (
-            <ChevronUp className="h-4 w-4 transition-transform" />
+            <DisclosureChevron expanded />
           ) : (
-            <ChevronDown className="h-4 w-4 transition-transform" />
+            <DisclosureChevron />
           )}
         </Button>
       </CollapsibleTrigger>

@@ -1,7 +1,8 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PillButton } from "@/components/ui/pill-button";
-import { Brain, ChevronDown, ChevronUp, Check, AlertCircle } from "lucide-react";
+import { Brain, Check, AlertCircle } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -170,9 +171,9 @@ export default function ClinicalAdvisoryDrawer({
             )}
           </div>
           {isOpen ? (
-            <ChevronUp className="h-4 w-4 text-orange-400" />
+            <DisclosureChevron expanded />
           ) : (
-            <ChevronDown className="h-4 w-4 text-orange-400" />
+            <DisclosureChevron />
           )}
         </button>
       </CollapsibleTrigger>

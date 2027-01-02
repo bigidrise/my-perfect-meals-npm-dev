@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect } from "react";
@@ -18,7 +19,6 @@ import {
   Baby,
   AlertTriangle,
   CheckCircle2,
-  ChevronDown,
   ChevronUp,
   ChefHat,
   Sparkles,
@@ -486,7 +486,7 @@ function AllergenSelector({
                   <span className="font-medium">
                     {meta.emoji} {meta.label} — {SEVERITY_LABELS[entry.severity]}
                   </span>
-                  {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  {isOpen ? <DisclosureChevron expanded /> : <DisclosureChevron />}
                 </button>
 
                 {isOpen && (
@@ -785,8 +785,8 @@ function WhyEngineDecidedPanel({ resolverMeta, conflictResolutions }: WhyEngineD
               </span>
             </div>
             {openSection === section.id
-              ? <ChevronUp className="h-3.5 w-3.5 text-white" />
-              : <ChevronDown className="h-3.5 w-3.5 text-white" />
+              ? <DisclosureChevron expanded />
+              : <DisclosureChevron />
             }
           </button>
           {openSection === section.id && (
@@ -1088,8 +1088,8 @@ function RecipeCard({
               >
                 <span>Ingredients</span>
                 {ingredientsExpanded
-                  ? <ChevronUp className="h-4 w-4 text-white" />
-                  : <ChevronDown className="h-4 w-4 text-white" />}
+                  ? <DisclosureChevron expanded />
+                  : <DisclosureChevron />}
               </button>
               {ingredientsExpanded && (
                 <ul className="text-sm text-white space-y-1.5">
@@ -2885,7 +2885,7 @@ function ClinicalDetailsPanel({ summary }: { summary: ClinicalNutritionSummary }
           <FlaskConical className="h-3.5 w-3.5 text-white/30 flex-shrink-0" />
           <span className="text-xs font-medium text-white/40">Clinical Details</span>
         </div>
-        {open ? <ChevronUp className="h-3.5 w-3.5 text-white/30" /> : <ChevronDown className="h-3.5 w-3.5 text-white/30" />}
+        {open ? <DisclosureChevron expanded /> : <DisclosureChevron />}
       </button>
 
       {open && (

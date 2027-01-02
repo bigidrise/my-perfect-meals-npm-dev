@@ -81,8 +81,6 @@ export default function SignatureKitchenPage() {
   const slug = params?.slug ?? "";
   const [kitchen, setKitchen] = useState<KitchenProfile | null>(null);
   const [items, setItems] = useState<SignatureItem[]>([]);
-  const [catalogSearch, setCatalogSearch] = useState("");
-  const [alphabetical, setAlphabetical] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [selectedCollection, setSelectedCollection] = useState("");
   const [collections, setCollections] = useState<SignatureCollection[]>([]);
@@ -93,7 +91,6 @@ export default function SignatureKitchenPage() {
     if (!slug) return;
     setCatalogOpen(false);
     setSelectedCollection("");
-    setCatalogSearch("");
     setNotFound(false);
     setItems([]);
     setCollections([]);
@@ -157,14 +154,7 @@ export default function SignatureKitchenPage() {
   );
 
   const allItems = publishedRecipes.filter(item =>
-    (!selected || selected.items.some(entry => entry.id === item.id)) &&
-    item.title.toLowerCase().includes(
-      catalogSearch.trim().toLowerCase()
-    )
-  ).sort((a, b) =>
-    alphabetical
-      ? a.title.localeCompare(b.title)
-      : Number(b.isFeatured) - Number(a.isFeatured)
+    !selected || selected.items.some(entry => entry.id === item.id)
   );
 
   return (
@@ -257,24 +247,6 @@ export default function SignatureKitchenPage() {
                         ))}
                       </select>
                     )}
-
-                    <div className="flex gap-2">
-                      <input
-                        aria-label={t("chefCatalog.search")}
-                        placeholder={t("chefCatalog.search")}
-                        value={catalogSearch}
-                        onChange={e => setCatalogSearch(e.target.value)}
-                        className="min-w-0 flex-1 rounded-lg bg-black border border-white/20 p-3 text-sm text-white"
-                      />
-                      <button
-                        type="button"
-                        aria-pressed={alphabetical}
-                        onClick={() => setAlphabetical(value => !value)}
-                        className="rounded-lg border border-white/20 px-3 text-sm text-white"
-                      >
-                        {alphabetical ? t("chefCatalog.featured") : "A–Z"}
-                      </button>
-                    </div>
 
                     {allItems.length === 0 && (
                       <p className="text-sm text-gray-200">

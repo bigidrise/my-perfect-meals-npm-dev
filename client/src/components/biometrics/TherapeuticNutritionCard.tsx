@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
@@ -7,7 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import {
-  Dna, Loader2, Save, ChevronDown, ChevronUp,
+  Dna, Loader2, Save,
   FlaskConical, Pill, Zap, Heart, Target, Plus, X,
 } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
@@ -322,8 +323,8 @@ function TherapeuticSection({
             </span>
           )}
           {open
-            ? <ChevronUp className="w-4 h-4 text-white/30" />
-            : <ChevronDown className="w-4 h-4 text-white/30" />}
+            ? <DisclosureChevron expanded />
+            : <DisclosureChevron />}
         </div>
       </button>
       {open && (

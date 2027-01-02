@@ -1,7 +1,8 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { ArrowLeft, Plus, Trash2, Edit3, Save, ChevronDown, ChevronUp, RefreshCw, Mail, Send, ArrowUpDown, RotateCcw } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Edit3, Save, RefreshCw, Mail, Send, ArrowUpDown, RotateCcw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
@@ -554,7 +555,7 @@ export default function AdminCertifications() {
                             <p className="text-sm text-white font-medium leading-snug">{q.questionText}</p>
                           </div>
                           <div className="flex items-center gap-2 flex-shrink-0">
-                            {expandedQuestion === q.id ? <ChevronUp className="h-4 w-4 text-white/30" /> : <ChevronDown className="h-4 w-4 text-white/30" />}
+                            {expandedQuestion === q.id ? <DisclosureChevron expanded /> : <DisclosureChevron />}
                           </div>
                         </button>
                         {expandedQuestion === q.id && (
@@ -994,9 +995,9 @@ export default function AdminCertifications() {
                                   </div>
                                   <span className="flex-shrink-0 text-white/30">
                                     {expandedRunLog === log.id ? (
-                                      <ChevronUp className="h-3.5 w-3.5" />
+                                      <DisclosureChevron expanded />
                                     ) : (
-                                      <ChevronDown className="h-3.5 w-3.5" />
+                                      <DisclosureChevron />
                                     )}
                                   </span>
                                 </button>
@@ -1073,9 +1074,9 @@ export default function AdminCertifications() {
                                 </div>
                                 <span className="flex-shrink-0 text-white/30">
                                   {expandedRecovery === evt.id ? (
-                                    <ChevronUp className="h-3.5 w-3.5" />
+                                    <DisclosureChevron expanded />
                                   ) : (
-                                    <ChevronDown className="h-3.5 w-3.5" />
+                                    <DisclosureChevron />
                                   )}
                                 </span>
                               </button>

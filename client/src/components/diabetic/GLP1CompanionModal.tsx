@@ -1,7 +1,8 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useLocation } from "wouter";
-import { Pill, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
+import { Pill, ExternalLink} from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import ShotTrackerPanel from "@/pages/glp1/ShotTrackerPanel";
 import { useGLP1Profile } from "@/hooks/useGLP1";
@@ -79,8 +80,8 @@ export function GLP1CompanionModal({ isOpen, onClose }: GLP1CompanionModalProps)
                     {showGuardrails ? t("diabeticHub.companionHide") : t("diabeticHub.companionViewLimits")}
                   </span>
                   {showGuardrails
-                    ? <ChevronUp className="h-4 w-4 text-white" />
-                    : <ChevronDown className="h-4 w-4 text-white" />
+                    ? <DisclosureChevron expanded />
+                    : <DisclosureChevron />
                   }
                 </div>
               </button>

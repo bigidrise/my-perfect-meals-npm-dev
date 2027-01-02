@@ -1,3 +1,4 @@
+import { WeekNavigationChevron, WEEK_NAVIGATION_BUTTON_STYLES } from "@/components/ui/week-navigation-chevron";
 import { aggregateNutrient, isIncompleteNutrition, hasNutrient, knownSubtotals } from "@shared/knownNutrition";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
@@ -1407,14 +1408,14 @@ function WeeklyMealBoardContent() {
             {/* ROW 1: Week Navigation */}
             <div className="flex items-center justify-center">
               <div className="flex items-center gap-3">
-                <PillButton onClick={onPrevWeek} aria-label={navigationLabel("Previous week")} className="px-3">
-                  <ChevronLeft className="h-3 w-3" />
+                <PillButton onClick={onPrevWeek} aria-label={navigationLabel("Previous week")} className={WEEK_NAVIGATION_BUTTON_STYLES}>
+                  <WeekNavigationChevron direction="left" />
                 </PillButton>
                 <div className="text-sm font-medium text-white/90">
                   {weekStartISO ? formatWeekLabel(weekStartISO) : "Loading…"}
                 </div>
-                <PillButton onClick={onNextWeek} aria-label="Next week" className="px-3">
-                  <ChevronRight className="h-3 w-3" />
+                <PillButton onClick={onNextWeek} aria-label="Next week" className={WEEK_NAVIGATION_BUTTON_STYLES}>
+                  <WeekNavigationChevron direction="right" />
                 </PillButton>
               </div>
             </div>

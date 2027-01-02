@@ -1,6 +1,7 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FileText, Stethoscope, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
+import { FileText, Stethoscope, Loader2 } from "lucide-react";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { LEGAL_DOCUMENTS } from "../../../../shared/legalDocuments";
@@ -111,9 +112,9 @@ export default function ClientLegalModal({ open, onAccepted, onCancel, flow = "c
                 >
                   <span className="text-sm font-semibold text-white">{doc.title}</span>
                   {expanded[doc.type] ? (
-                    <ChevronUp className="w-4 h-4 text-white/40" />
+                    <DisclosureChevron expanded />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-white/40" />
+                    <DisclosureChevron />
                   )}
                 </button>
 

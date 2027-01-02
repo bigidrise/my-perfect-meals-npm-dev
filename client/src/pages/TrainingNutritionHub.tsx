@@ -1,3 +1,4 @@
+import { PillButton } from "@/components/ui/pill-button";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
@@ -781,9 +782,9 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
           >
             <button
               onClick={() => setLocation(backPath)}
-              className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center border-0 bg-transparent shadow-none shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400"
             >
-              <ArrowLeft className="w-4 h-4 text-white" /><span className="sr-only"><BackNavigationLabel /></span>
+              <ArrowLeft className="h-5 w-5 text-orange-400" strokeWidth={2.5} aria-hidden="true" /><span className="sr-only"><BackNavigationLabel /></span>
             </button>
             <p className="text-white font-bold text-base leading-none">{t(pageTitle ?? "Performance Hub")}</p>
           </div>
@@ -834,9 +835,9 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
         >
           <button
             onClick={() => setLocation(backPath)}
-            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center border-0 bg-transparent shadow-none shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400"
           >
-            <ArrowLeft className="w-4 h-4 text-white" /><span className="sr-only"><BackNavigationLabel /></span>
+            <ArrowLeft className="h-5 w-5 text-orange-400" strokeWidth={2.5} aria-hidden="true" /><span className="sr-only"><BackNavigationLabel /></span>
           </button>
           <div className="flex-1">
             <p className="text-white font-bold text-base leading-none">{t(pageTitle ?? "Performance Hub")}</p>
@@ -844,14 +845,14 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
               {t(continueTo ? "Training schedule & daily macro adjustments" : activeTrack === "competition" ? "Competition prep protocol" : "Sport-specific nutrition protocol")}
             </p>
           </div>
-          <button
+          <PillButton type="button" debounceMs={0}
             onClick={() => setLocation(setupPath)}
             data-walkthrough-target="training-update-setup"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-600/20 border border-orange-500/30 text-orange-300 text-xs font-semibold"
+            active variant="amber" className="gap-1"
           >
             <Settings className="w-3.5 h-3.5" />
             {t(isActive ? "Update" : "Setup")}
-          </button>
+          </PillButton>
         </div>
       )}
 
@@ -908,7 +909,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                   <p className="text-white font-bold text-sm">{t("Athletic Performance")}</p>
                   <p className="text-white/70 text-xs mt-0.5">{t("trainingScheduleUi.athleticExamples")}</p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-white/60 mt-1 flex-shrink-0" />
+                <ChevronRight className="h-5 w-5 text-orange-400 mt-1 shrink-0" strokeWidth={2.5} aria-hidden="true" />
               </div>
             </button>
             <button
@@ -923,7 +924,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                   <p className="text-white font-bold text-sm">{t("Competition Prep")}</p>
                   <p className="text-white/70 text-xs mt-0.5">{t("trainingScheduleUi.competitionExamples")}</p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-white/60 mt-1 flex-shrink-0" />
+                <ChevronRight className="h-5 w-5 text-orange-400 mt-1 shrink-0" strokeWidth={2.5} aria-hidden="true" />
               </div>
             </button>
           </div>
@@ -933,28 +934,18 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
       {/* ── Desktop: Update Setup button (restored — was hidden by isDesktop header guard) ── */}
       {isDesktop && isActive && (
         <div className="px-4 pt-4 max-w-xl mx-auto flex justify-end">
-          <button
+          <PillButton
+            type="button"
+            active
+            variant="amber"
+            debounceMs={0}
             onClick={() => setLocation(setupPath)}
             data-walkthrough-target="training-update-setup"
-            className="relative flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-bold overflow-hidden group"
-            style={{ background: "linear-gradient(135deg, #ea580c, #f97316, #fb923c, #ea580c)", backgroundSize: "300% 300%", animation: "gradientShift 3s ease infinite" }}
+            className="gap-1"
           >
-            {/* Animated glow ring */}
-            <span className="absolute inset-0 rounded-xl opacity-60 blur-sm group-hover:opacity-90 transition-opacity duration-300" style={{ background: "linear-gradient(135deg, #ea580c, #f97316)", animation: "pulse 2s ease-in-out infinite" }} />
-            {/* Shimmer sweep */}
-            <span className="absolute inset-0 rounded-xl overflow-hidden">
-              <span className="absolute inset-0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700 bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12" />
-            </span>
-            <Settings className="relative w-4 h-4 drop-shadow" />
-            <span className="relative drop-shadow">{t("Update Setup")}</span>
-          </button>
-          <style>{`
-            @keyframes gradientShift {
-              0%   { background-position: 0% 50%; }
-              50%  { background-position: 100% 50%; }
-              100% { background-position: 0% 50%; }
-            }
-          `}</style>
+            <Settings className="h-3 w-3" />
+            {t("Update Setup")}
+          </PillButton>
         </div>
       )}
 
@@ -971,7 +962,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
               <p className="font-bold text-sm">{trainingLabel(continueLabel ?? (continueTo ? "Continue to Builder" : "Launch Performance Nutrition Builder"))}</p>
               <p className="text-white/80 text-xs mt-0.5">{t("Build meals calibrated for your prep phase")}</p>
             </div>
-            <ChevronRight className="w-5 h-5 text-orange-400 flex-shrink-0" />
+            <ChevronRight className="h-5 w-5 text-orange-400 shrink-0" strokeWidth={2.5} aria-hidden="true" />
           </button>
 
           {/* Event countdown card */}
@@ -1178,7 +1169,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                   <p className="font-bold text-sm">{trainingLabel(continueLabel ?? (continueTo ? "Continue to Builder" : "Launch Performance Nutrition Builder"))}</p>
                   <p className="text-white/80 text-xs mt-0.5">{t("Build meals calibrated for your prep phase")}</p>
                 </div>
-                <ChevronRight className="w-5 h-5 text-orange-400 flex-shrink-0" />
+                <ChevronRight className="h-5 w-5 text-orange-400 shrink-0" strokeWidth={2.5} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -1198,7 +1189,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
               <p className="font-bold text-sm">{trainingLabel(continueLabel ?? (continueTo ? "Continue to Builder" : "Launch Performance Nutrition Builder"))}</p>
               <p className="text-white/80 text-xs mt-0.5">{t("Build meals calibrated for your training phase")}</p>
             </div>
-            <ChevronRight className="w-5 h-5 text-orange-400 flex-shrink-0" />
+            <ChevronRight className="h-5 w-5 text-orange-400 shrink-0" strokeWidth={2.5} aria-hidden="true" />
           </button>
 
           {/* ── Weekly Coaching Schedule card ── */}
@@ -1213,13 +1204,13 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                     <span className="w-2 h-2 rounded-full bg-orange-400" />
                     <p className="text-xs text-orange-300 font-semibold uppercase tracking-wider">{t("Weekly Coaching Schedule")}</p>
                   </div>
-                  <button
+                  <PillButton type="button" debounceMs={0}
                     onClick={() => setLocation(setupPath)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/10 text-white/70 text-xs font-medium"
+                    className="gap-1 !bg-white/5 !border-white/20 !text-gray-300 !animate-none !shadow-none"
                   >
                     <Settings className="w-3 h-3" />
                     {t("Edit Schedule")}
-                  </button>
+                  </PillButton>
                 </div>
 
                 <div className="space-y-1.5">
@@ -1698,7 +1689,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                   <p className="font-bold text-sm">{trainingLabel(continueLabel ?? (continueTo ? "Continue to Builder" : "Launch Performance Nutrition Builder"))}</p>
                   <p className="text-white/80 text-xs mt-0.5">{t("Build sport-calibrated meals now")}</p>
                 </div>
-                <ChevronRight className="w-5 h-5 text-orange-400 flex-shrink-0" />
+                <ChevronRight className="h-5 w-5 text-orange-400 shrink-0" strokeWidth={2.5} aria-hidden="true" />
               </button>
             </div>
           )}

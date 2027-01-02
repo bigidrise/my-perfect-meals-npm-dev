@@ -1,6 +1,7 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CalendarCheck, ChevronDown, ChevronUp, CheckCircle2, Loader2 } from "lucide-react";
+import { CalendarCheck, CheckCircle2, Loader2 } from "lucide-react";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { useToast } from "@/hooks/use-toast";
@@ -112,9 +113,9 @@ export default function CheckInOverviewPanel({ source }: { source?: StudioCheckI
           )}
         </h2>
         {open ? (
-          <ChevronUp className="h-4 w-4 text-white/40" />
+          <DisclosureChevron expanded />
         ) : (
-          <ChevronDown className="h-4 w-4 text-white/40" />
+          <DisclosureChevron />
         )}
       </button>
 

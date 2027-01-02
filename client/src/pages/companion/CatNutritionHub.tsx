@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
@@ -7,7 +8,7 @@ import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, ChefHat, Heart, Crown, ArrowLeft, BookOpen,
-  Archive, RotateCcw, ChevronDown, ChevronUp, Camera, PawPrint, Search,
+  Archive, RotateCcw, Camera, PawPrint, Search,
 } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -305,7 +306,7 @@ export default function CatNutritionHub() {
                             setExpandedActionId(actionOpen ? null : profile.id);
                             setMemorialMsg("");
                           }}>
-                            {actionOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                            {actionOpen ? <DisclosureChevron expanded /> : <DisclosureChevron />}
                           </PillButton>
                         </div>
                       </div>
@@ -403,7 +404,7 @@ export default function CatNutritionHub() {
               <Archive className="h-4 w-4 text-white/40" />
               <h2 className="text-white font-bold text-sm">{t("Previous Companions")}</h2>
               <span className="bg-white/10 text-white/50 text-[9px] px-1.5 py-0.5 rounded-full">{previousProfiles.length}</span>
-              {showPrevious ? <ChevronUp className="h-3 w-3 text-white/30 ml-auto" /> : <ChevronDown className="h-3 w-3 text-white/30 ml-auto" />}
+              {showPrevious ? <DisclosureChevron expanded className="ml-auto" /> : <DisclosureChevron className="ml-auto" />}
             </button>
             <AnimatePresence>
               {showPrevious && (

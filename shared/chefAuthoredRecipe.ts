@@ -72,3 +72,56 @@ export const chefRecipeExtractionInputSchema = z.object({
     ? Boolean(value.imageBase64)
     : Boolean(value.content?.trim())
 );
+
+
+export const CHEF_CATALOG_TEXT_LIMIT = 12000;
+
+export function readChefCatalogText(originalText: string) {
+  if (originalText.length > CHEF_CATALOG_TEXT_LIMIT) return null;
+
+  const lines = originalText.split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+
+  if (lines.length < 3) return null;
+
+  const title = lines[0]
+    .replace(/^#+\s*/, "")
+    .replace(/^\*\*|\*\*$/g, "")
+    .replace(/^(?:recipe name|recipe|title|nombre de la receta|receta|título)\s*:\s*/i, "")
+    .trim();
+
+  const yieldLine = lines[1].replace(/\*\*/g, "");
+
+  const match =
+    yieldLine.match(/^(?:total servings|servings|serves|porciones|raciones|rinde)\s*:?\s*(\d+)\s*(?:servings|people|porciones|personas|raciones)?$/i)
+    || yieldLine.match(/^makes\s+(\d+)\s+servings$/i);
+
+  const servings = match ? Number(match[1]) : 0;
+
+  if (!title || title.length > 200 ||
+      !Number.isInteger(servings) || servings < 1 ||
+      servings > 100) return null;
+
+  return { title, servings, originalText };
+}
+
+export const chefCatalogTextRecipeSchema = z.object({
+  title: z.string().min(1).max(200),
+  servings: z.number().int().min(1).max(100),
+  originalText: z.string().max(CHEF_CATALOG_TEXT_LIMIT),
+}).strict().refine(value => {
+  const parsed = readChefCatalogText(value.originalText);
+
+  return Boolean(parsed &&
+    parsed.title === value.title &&
+    parsed.servings === value.servings);
+});
+
+export type ChefCatalogTextRecipe =
+  z.infer<typeof chefCatalogTextRecipeSchema>;
+
+export const chefCatalogRecipeInputSchema = z.union([
+  chefCatalogTextRecipeSchema,
+  chefAuthoredRecipeSchema,
+]);

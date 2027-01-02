@@ -1,8 +1,9 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { useState, useEffect, useCallback } from "react";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, Clock, Send, Loader2, ChevronDown, ChevronUp } from "lucide-react";
+import { Mail, Clock, Send, Loader2} from "lucide-react";
 
 interface PendingInvite {
   id: string;
@@ -88,9 +89,9 @@ export default function PendingCoachInvites() {
           </div>
         </div>
         {expanded ? (
-          <ChevronUp className="h-4 w-4 text-white/40" />
+          <DisclosureChevron expanded />
         ) : (
-          <ChevronDown className="h-4 w-4 text-white/40" />
+          <DisclosureChevron />
         )}
       </button>
 

@@ -1,3 +1,4 @@
+import { DisclosureChevron } from "@/components/ui/disclosure-chevron";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
 import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
@@ -14,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, Baby, ShieldCheck, Leaf, BookOpen, ChevronDown, ChevronUp, Heart } from "lucide-react";
+import { ArrowLeft, Send, Baby, ShieldCheck, Leaf, BookOpen, Heart } from "lucide-react";
 import { post, ApiError } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { MedicalSourcesInfo } from "@/components/MedicalSourcesInfo";
@@ -981,8 +982,8 @@ function PregnancyPageContent() {
                         </div>
                       </div>
                       {isExpanded
-                        ? <ChevronUp className="w-4 h-4 text-white flex-shrink-0" />
-                        : <ChevronDown className="w-4 h-4 text-white flex-shrink-0" />
+                        ? <DisclosureChevron expanded />
+                        : <DisclosureChevron />
                       }
                     </button>
                     {isExpanded && (
