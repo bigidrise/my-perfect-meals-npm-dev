@@ -127,14 +127,25 @@ If the user requests a high-carb meal like pasta or pizza, you MUST decline and 
       });
     }
 
-    if (guardrails.carbCeiling && meal.carbs > guardrails.carbCeiling) {
-      violations.push({
-        rule: 'carb_ceiling',
-        message: `Carbs (${meal.carbs}g) exceed maximum (${guardrails.carbCeiling}g)`,
-        severity: 'hard',
-        actualValue: meal.carbs,
-        expectedValue: guardrails.carbCeiling
-      });
+    const carbs = meal.carbs;
+
+    if (guardrails.carbCeiling !== undefined) {
+      if (typeof carbs !== 'number' || !Number.isFinite(carbs) || carbs < 0) {
+        violations.push({
+          rule: 'carb_data_unavailable',
+          message: 'Carbohydrate information is unavailable or invalid; the configured ceiling cannot be verified.',
+          severity: 'hard',
+          expectedValue: guardrails.carbCeiling
+        });
+      } else if (carbs > guardrails.carbCeiling) {
+        violations.push({
+          rule: 'carb_ceiling',
+          message: `Carbs (${carbs}g) exceed maximum (${guardrails.carbCeiling}g)`,
+          severity: 'hard',
+          actualValue: carbs,
+          expectedValue: guardrails.carbCeiling
+        });
+      }
     }
 
     if (guardrails.fatCeiling && meal.fat > guardrails.fatCeiling) {
@@ -182,6 +193,7 @@ If the user requests a high-carb meal like pasta or pizza, you MUST decline and 
   getFixHint(violations: ValidationViolation[]): string {
     const proteinViolation = violations.find(v => v.rule === 'protein_floor');
     const carbViolation = violations.find(v => v.rule === 'carb_ceiling');
+    const carbDataViolation = violations.find(v => v.rule === 'carb_data_unavailable');
     const ingredientViolations = violations.filter(v => v.rule === 'blocked_ingredient');
 
     const hints: string[] = [];
@@ -190,6 +202,10 @@ If the user requests a high-carb meal like pasta or pizza, you MUST decline and 
       hints.push(`INCREASE protein to at least ${proteinViolation.expectedValue}g using chicken breast, fish, or egg whites`);
     }
     
+    if (carbDataViolation) {
+      hints.push('Recalculate the carbohydrate total from measured ingredients before validation');
+    }
+
     if (carbViolation) {
       hints.push(`REDUCE carbs to under ${carbViolation.expectedValue}g by removing starches and using only fibrous vegetables`);
     }
@@ -224,6 +240,8 @@ function buildFixHint(violations: ValidationViolation[], guardrails: HubGuardrai
   for (const v of violations) {
     if (v.rule === 'protein_floor') {
       hints.push(`increase protein to ${v.expectedValue}g+`);
+    } else if (v.rule === 'carb_data_unavailable') {
+      hints.push('recalculate the carbohydrate total from measured ingredients');
     } else if (v.rule === 'carb_ceiling') {
       hints.push(`reduce carbs to under ${v.expectedValue}g`);
     } else if (v.rule === 'blocked_ingredient') {
